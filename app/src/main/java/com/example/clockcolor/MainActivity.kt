@@ -1,85 +1,360 @@
 package com.example.clockcolor
-
+ 
 import android.app.Activity
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
-
+ 
+// Палитра в стиле Nothing: чёрный, монохром, красный акцент
+private val BG = 0xFF000000.toInt()
+private val CARD = 0xFF0E0E0E.toInt()
+private val LINE = 0xFF262626.toInt()
+private val LINE_STRONG = 0xFF4A4A4A.toInt()
+private val TEXT = 0xFFFFFFFF.toInt()
+private val MUTED = 0xFF8C8C8C.toInt()
+private val ACCENT = 0xFFD71921.toInt()
+ 
+/** Точечные (dot-matrix) часы 12:34 для предпросмотра выбранного цвета. */
+private class DotClockView(ctx: Context) : View(ctx) {
+ 
+    var dotColor: Int = Color.WHITE
+        set(value) {
+            field = value
+            invalidate()
+        }
+ 
+    private val on = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1A1A1A.toInt() }
+    private val time = "12:34"
+ 
+    private val glyphs = mapOf(
+        '0' to arrayOf("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
+        '1' to arrayOf("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
+        '2' to arrayOf("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
+        '3' to arrayOf("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
+        '4' to arrayOf("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
+        '5' to arrayOf("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
+        '6' to arrayOf("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
+        '7' to arrayOf("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
+        '8' to arrayOf("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
+        '9' to arrayOf("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+        ':' to arrayOf("0", "0", "1", "0", "1", "0", "0")
+    )
+ 
+    override fun onDraw(canvas: Canvas) {
+        on.color = dotColor
+        val cols = time.sumOf { (glyphs[it]?.get(0)?.length ?: 0) + 1 } - 1
+        val rows = 7
+        val cell = minOf(width / cols.toFloat(), height / rows.toFloat())
+        val ox = (width - cell * cols) / 2f
+        val oy = (height - cell * rows) / 2f
+        var x = 0
+        for (ch in time) {
+            val g = glyphs[ch] ?: continue
+            val gw = g[0].length
+            for (r in 0 until rows) {
+                for (c in 0 until gw) {
+                    val paint = if (g[r][c] == '1') on else off
+                    canvas.drawCircle(
+                        ox + (x + c + 0.5f) * cell,
+                        oy + (r + 0.5f) * cell,
+                        cell * 0.36f,
+                        paint
+                    )
+                }
+            }
+            x += gw + 1
+        }
+    }
+}
+ 
 class MainActivity : Activity() {
-
-    private lateinit var preview: TextView
+ 
+    private lateinit var clock: DotClockView
+    private lateinit var hexInput: EditText
     private val bars = arrayOfNulls<SeekBar>(3)
-
+    private val values = arrayOfNulls<TextView>(3)
+    private var syncing = false
+ 
+    private val presets = intArrayOf(
+        Color.WHITE,
+        0xFFD71921.toInt(),
+        0xFFFF7A00.toInt(),
+        0xFFFFD60A.toInt(),
+        0xFF30D158.toInt(),
+        0xFF00E5FF.toInt(),
+        0xFF0A84FF.toInt(),
+        0xFFBF5AF2.toInt()
+    )
+ 
+    private val hexOnly = InputFilter { src, _, _, _, _, _ ->
+        val f = src.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        if (f.length == src.length) null else f
+    }
+ 
     @Suppress("DEPRECATION")
     private fun prefs() = try {
         getSharedPreferences(BuildConfigLike.PREFS, Context.MODE_WORLD_READABLE)
     } catch (e: SecurityException) {
         null // модуль не активирован в LSPosed
     }
-
+ 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
+ 
+    private fun rounded(fill: Int, radiusDp: Int, stroke: Int = 0, strokeDp: Int = 0) =
+        GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dp(radiusDp).toFloat()
+            if (strokeDp > 0) setStroke(dp(strokeDp), stroke)
+        }
+ 
+    private fun mono(label: String, size: Float, color: Int) = TextView(this).apply {
+        text = label
+        textSize = size
+        setTextColor(color)
+        typeface = Typeface.MONOSPACE
+        letterSpacing = 0.12f
+        isAllCaps = true
+    }
+ 
+    private fun params(top: Int = 0, height: Int = WRAP_CONTENT) =
+        LinearLayout.LayoutParams(MATCH_PARENT, height).apply { topMargin = dp(top) }
+ 
+    private fun pill(
+        label: String,
+        filled: Boolean,
+        muted: Boolean = false,
+        onClick: () -> Unit
+    ) = TextView(this).apply {
+        text = label
+        textSize = 13f
+        typeface = Typeface.MONOSPACE
+        letterSpacing = 0.08f
+        isAllCaps = true
+        gravity = Gravity.CENTER
+        setTextColor(if (filled) BG else if (muted) MUTED else TEXT)
+        val base = rounded(
+            if (filled) TEXT else Color.TRANSPARENT,
+            28,
+            if (muted) LINE else LINE_STRONG,
+            1
+        )
+        background = RippleDrawable(ColorStateList.valueOf(0x33808080), base, null)
+        setOnClickListener { onClick() }
+    }
+ 
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
+        window.statusBarColor = BG
+        window.navigationBarColor = BG
+ 
+        val p = prefs()
+        val saved = p?.getInt("color", Color.WHITE) ?: Color.WHITE
+ 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(48), dp(24), dp(24))
+            setPadding(dp(24), dp(56), dp(24), dp(32))
         }
-
-        preview = TextView(this).apply {
-            text = "12:34"
-            textSize = 72f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+ 
+        // Шапка
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(
+            View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(ACCENT)
+                }
+            },
+            LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(12) }
+        )
+        header.addView(mono("Nothing clock+", 14f, TEXT))
+        root.addView(header, params())
+        root.addView(
+            mono(
+                if (p != null) "Модуль активен" else "Включите модуль в LSPosed",
+                11f,
+                if (p != null) MUTED else ACCENT
+            ),
+            params(6)
+        )
+        root.addView(
+            TextView(this).apply {
+                text = "Цвет часов"
+                textSize = 32f
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                setTextColor(TEXT)
+            },
+            params(28)
+        )
+ 
+        // Предпросмотр
+        clock = DotClockView(this)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(CARD, 28, LINE, 1)
+            setPadding(dp(20), dp(20), dp(20), dp(20))
         }
-        root.addView(preview)
-
-        val saved = prefs()?.getInt("color", Color.WHITE) ?: Color.WHITE
+        card.addView(mono("Предпросмотр", 10f, MUTED))
+        card.addView(clock, params(16, dp(120)))
+        root.addView(card, params(24))
+ 
+        // HEX
+        root.addView(mono("HEX", 10f, MUTED), params(28))
+        val hexRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(CARD, 16, LINE, 1)
+            setPadding(dp(16), 0, dp(16), 0)
+        }
+        hexRow.addView(mono("#", 18f, MUTED))
+        hexInput = EditText(this).apply {
+            background = null
+            typeface = Typeface.MONOSPACE
+            textSize = 18f
+            letterSpacing = 0.15f
+            setTextColor(TEXT)
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            filters = arrayOf(hexOnly, InputFilter.AllCaps(), InputFilter.LengthFilter(6))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    if (syncing) return
+                    val str = s?.toString() ?: return
+                    if (str.length == 6) {
+                        try {
+                            setColor(Color.parseColor("#$str"), fromHex = true)
+                        } catch (e: IllegalArgumentException) {
+                            // неполный или неверный код — игнорируем
+                        }
+                    }
+                }
+            })
+        }
+        hexRow.addView(
+            hexInput,
+            LinearLayout.LayoutParams(0, dp(52), 1f).apply { leftMargin = dp(8) }
+        )
+        root.addView(hexRow, params(8))
+ 
+        // Ползунки R, G, B
+        root.addView(mono("RGB", 10f, MUTED), params(24))
         val labels = arrayOf("R", "G", "B")
+        val tints = intArrayOf(0xFFFF5252.toInt(), 0xFF4CE08A.toInt(), 0xFF5B9BFF.toInt())
         val init = intArrayOf(Color.red(saved), Color.green(saved), Color.blue(saved))
-
+ 
         for (i in 0..2) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(TextView(this).apply { text = labels[i]; width = dp(24) })
+            row.addView(mono(labels[i], 13f, TEXT), LinearLayout.LayoutParams(dp(20), WRAP_CONTENT))
             val sb = SeekBar(this).apply {
                 max = 255
                 progress = init[i]
+                progressTintList = ColorStateList.valueOf(tints[i])
+                progressBackgroundTintList = ColorStateList.valueOf(0xFF2A2A2A.toInt())
+                thumbTintList = ColorStateList.valueOf(TEXT)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) = updatePreview()
+                    override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) = onSlider()
                     override fun onStartTrackingTouch(s: SeekBar?) {}
                     override fun onStopTrackingTouch(s: SeekBar?) {}
                 })
             }
             bars[i] = sb
-            row.addView(sb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            root.addView(row)
+            row.addView(sb, LinearLayout.LayoutParams(0, dp(40), 1f))
+            val v = mono("0", 12f, MUTED).apply { gravity = Gravity.END }
+            values[i] = v
+            row.addView(v, LinearLayout.LayoutParams(dp(36), WRAP_CONTENT))
+            root.addView(row, params(4))
         }
-
-        root.addView(Button(this).apply {
-            text = "Применить"
-            setOnClickListener { save(true) }
+ 
+        // Палитра
+        root.addView(mono("Палитра", 10f, MUTED), params(24))
+        val swatches = LinearLayout(this)
+        presets.forEach { c ->
+            swatches.addView(
+                View(this).apply {
+                    background = rounded(c, 18, LINE_STRONG, 1)
+                    setOnClickListener { setColor(c) }
+                },
+                LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(12) }
+            )
+        }
+        root.addView(
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(swatches)
+            },
+            params(10)
+        )
+ 
+        // Кнопки
+        root.addView(pill("Применить", filled = true) { save(true) }, params(32, dp(56)))
+        root.addView(pill("Сбросить", filled = false) {
+            setColor(Color.WHITE)
+            save(false)
+        }, params(10, dp(56)))
+        root.addView(
+            pill("Перезапустить SystemUI (root)", filled = false, muted = true) { restartSystemUi() },
+            params(10, dp(56))
+        )
+ 
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(BG)
+            isVerticalScrollBarEnabled = false
+            addView(root)
         })
-        root.addView(Button(this).apply {
-            text = "Сбросить (цвет по умолчанию)"
-            setOnClickListener { save(false) }
-        })
-        root.addView(Button(this).apply {
-            text = "Перезапустить SystemUI (нужен root)"
-            setOnClickListener { restartSystemUi() }
-        })
-
-        setContentView(ScrollView(this).apply { addView(root) })
-        updatePreview()
+        setColor(saved)
     }
-
+ 
     private fun current() = Color.rgb(bars[0]!!.progress, bars[1]!!.progress, bars[2]!!.progress)
-
-    private fun updatePreview() = preview.setTextColor(current())
-
+ 
+    private fun hex(c: Int) = String.format("%06X", c and 0xFFFFFF)
+ 
+    /** Задать цвет программно: обновляет ползунки, HEX и предпросмотр. */
+    private fun setColor(c: Int, fromHex: Boolean = false) {
+        syncing = true
+        bars[0]!!.progress = Color.red(c)
+        bars[1]!!.progress = Color.green(c)
+        bars[2]!!.progress = Color.blue(c)
+        if (!fromHex) {
+            hexInput.setText(hex(c))
+            hexInput.setSelection(hexInput.text.length)
+        }
+        syncing = false
+        refresh()
+    }
+ 
+    private fun onSlider() {
+        if (syncing) return
+        syncing = true
+        hexInput.setText(hex(current()))
+        hexInput.setSelection(hexInput.text.length)
+        syncing = false
+        refresh()
+    }
+ 
+    private fun refresh() {
+        clock.dotColor = current()
+        for (i in 0..2) values[i]?.text = bars[i]!!.progress.toString()
+    }
+ 
     private fun save(enabled: Boolean) {
         val p = prefs()
         if (p == null) {
@@ -89,7 +364,7 @@ class MainActivity : Activity() {
         p.edit().putBoolean("enabled", enabled).putInt("color", current()).apply()
         toast(if (enabled) "Сохранено. Перезапустите SystemUI или заблокируйте экран" else "Сброшено")
     }
-
+ 
     private fun restartSystemUi() {
         try {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "killall com.android.systemui"))
@@ -97,6 +372,7 @@ class MainActivity : Activity() {
             toast("Нет root-доступа: ${e.message}")
         }
     }
-
+ 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 }
+ 
