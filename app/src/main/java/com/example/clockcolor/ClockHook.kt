@@ -1,9 +1,12 @@
 package com.example.clockcolor
-
+ 
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -15,16 +18,49 @@ import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 import java.lang.reflect.Modifier
 import java.util.WeakHashMap
-
+ 
+/** Все настройки модуля, читаются из XSharedPreferences. */
+private class Cfg(
+    val color: Int = 0,
+    val gradient: Boolean = false,
+    val color2: Int = 0,
+    val gradDir: Int = 2,        // 0 = горизонтально, 1 = вертикально, 2 = по диагонали
+    val outline: Boolean = false,
+    val outlineW: Int = 2,       // dp
+    val glow: Boolean = false,
+    val glowR: Int = 12,         // dp
+    val opacity: Int = 100,      // 5..100
+    val font: String = "default"
+)
+ 
+/** Исходные параметры Paint, чтобы вернуть их при отключении эффектов. */
+private class Saved(p: Paint) {
+    val shader: Shader? = p.shader
+    val style: Paint.Style = p.style
+    val strokeWidth: Float = p.strokeWidth
+    val typeface: Typeface? = p.typeface
+    val shR: Float = p.shadowLayerRadius
+    val shDx: Float = p.shadowLayerDx
+    val shDy: Float = p.shadowLayerDy
+    val shColor: Int = p.shadowLayerColor
+    var shaderSet = false
+    var styleSet = false
+    var shadowSet = false
+    var fontSet = false
+}
+ 
 class ClockHook : IXposedHookLoadPackage {
-
+ 
     private val prefs by lazy { XSharedPreferences(BuildConfigLike.PKG, BuildConfigLike.PREFS) }
     private val hooked = HashSet<String>()
     private val dumped = HashSet<String>()
     private val logOnce = HashSet<String>()
     private val originalFilters = WeakHashMap<Paint, ColorFilter?>()
+    private val savedPaints = WeakHashMap<Paint, Saved>()
     private val paintCache = WeakHashMap<View, Pair<Long, List<Paint>>>()
-
+    private val faces = HashMap<String, Typeface>()
+ 
+    private var cfg = Cfg()
     private var cached = 0
     private var cachedAt = 0L
     private var activePaints: List<Paint> = emptyList()
@@ -33,20 +69,40 @@ class ClockHook : IXposedHookLoadPackage {
     private var ownFilter: ColorFilter? = null
     private var ownFilterColor = 0
     private var settingOwn = false
-
+    private var gradKey = ""
+    private var gradShader: Shader? = null
+ 
     private fun log(s: String) = XposedBridge.log("ClockColor: $s")
-
-    // Цвет из настроек, перечитываем не чаще раза в секунду
+ 
+    // Настройки, перечитываем не чаще раза в секунду. Возвращает цвет (0 = модуль выключен)
     private fun color(): Int {
         val now = System.currentTimeMillis()
         if (now - cachedAt > 1000) {
             cachedAt = now
             prefs.reload()
-            cached = if (prefs.getBoolean("enabled", false)) prefs.getInt("color", 0) else 0
+            if (prefs.getBoolean("enabled", false)) {
+                val c = prefs.getInt("color", 0)
+                cfg = Cfg(
+                    color = c,
+                    gradient = prefs.getBoolean("gradient", false),
+                    color2 = prefs.getInt("color2", c),
+                    gradDir = prefs.getInt("gradDir", 2),
+                    outline = prefs.getBoolean("outline", false),
+                    outlineW = prefs.getInt("outlineW", 2).coerceIn(1, 12),
+                    glow = prefs.getBoolean("glow", false),
+                    glowR = prefs.getInt("glowR", 12).coerceIn(1, 60),
+                    opacity = prefs.getInt("opacity", 100).coerceIn(5, 100),
+                    font = prefs.getString("font", "default") ?: "default"
+                )
+                cached = c
+            } else {
+                cfg = Cfg()
+                cached = 0
+            }
         }
         return cached
     }
-
+ 
     private fun filterFor(c: Int): ColorFilter {
         val f = ownFilter
         if (f != null && ownFilterColor == c) return f
@@ -55,7 +111,35 @@ class ClockHook : IXposedHookLoadPackage {
         ownFilterColor = c
         return n
     }
-
+ 
+    private fun gradientFor(g: Cfg, w: Int, h: Int): Shader {
+        val key = "${g.color}|${g.color2}|${g.gradDir}|$w|$h"
+        val s = gradShader
+        if (s != null && key == gradKey) return s
+        val x1 = if (g.gradDir == 1) 0f else w.toFloat()
+        val y1 = if (g.gradDir == 0) 0f else h.toFloat()
+        val n = LinearGradient(0f, 0f, x1, y1, g.color, g.color2, Shader.TileMode.CLAMP)
+        gradShader = n
+        gradKey = key
+        return n
+    }
+ 
+    // null = оставить шрифт часов как есть
+    private fun typefaceFor(key: String): Typeface? {
+        if (key == "default") return null
+        faces[key]?.let { return it }
+        val t: Typeface = when (key) {
+            "thin" -> Typeface.create("sans-serif-thin", Typeface.NORMAL)
+            "light" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+            "condensed" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+            "mono" -> Typeface.MONOSPACE
+            "serif" -> Typeface.SERIF
+            else -> return null
+        }
+        faces[key] = t
+        return t
+    }
+ 
     // Часы это view с "clock" в имени класса или внутри такого view
     private fun isClockish(v: View): Boolean {
         var cur: Any? = v
@@ -67,7 +151,7 @@ class ClockHook : IXposedHookLoadPackage {
         }
         return false
     }
-
+ 
     // Все Paint из полей view (включая массивы и списки)
     private fun paintsOf(v: View): List<Paint> {
         val out = ArrayList<Paint>()
@@ -90,7 +174,7 @@ class ClockHook : IXposedHookLoadPackage {
         }
         return out
     }
-
+ 
     private fun paintsCached(v: View): List<Paint> {
         val now = System.currentTimeMillis()
         val e = paintCache[v]
@@ -99,7 +183,7 @@ class ClockHook : IXposedHookLoadPackage {
         paintCache[v] = Pair(now, l)
         return l
     }
-
+ 
     // c != 0: ставим цветовой фильтр; c == 0: возвращаем оригинал
     private fun applyFilters(ps: List<Paint>, c: Int) {
         settingOwn = true
@@ -116,19 +200,96 @@ class ClockHook : IXposedHookLoadPackage {
             settingOwn = false
         }
     }
-
+ 
+    private fun restoreShadow(p: Paint, s: Saved) {
+        if (s.shR > 0f) p.setShadowLayer(s.shR, s.shDx, s.shDy, s.shColor) else p.clearShadowLayer()
+    }
+ 
+    // Градиент, контур, свечение, шрифт. Каждый эффект включается и выключается независимо
+    private fun applyEffects(ps: List<Paint>, v: View) {
+        val g = cfg
+        val density = v.resources.displayMetrics.density
+        settingOwn = true
+        try {
+            for (p in ps) {
+                val s = savedPaints.getOrPut(p) { Saved(p) }
+ 
+                if (g.gradient && v.width > 0 && v.height > 0) {
+                    p.shader = gradientFor(g, v.width, v.height)
+                    s.shaderSet = true
+                } else if (s.shaderSet) {
+                    p.shader = s.shader
+                    s.shaderSet = false
+                }
+ 
+                if (g.outline) {
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = g.outlineW * density
+                    s.styleSet = true
+                } else if (s.styleSet) {
+                    p.style = s.style
+                    p.strokeWidth = s.strokeWidth
+                    s.styleSet = false
+                }
+ 
+                if (g.glow) {
+                    p.setShadowLayer(g.glowR * density, 0f, 0f, g.color)
+                    s.shadowSet = true
+                } else if (s.shadowSet) {
+                    restoreShadow(p, s)
+                    s.shadowSet = false
+                }
+ 
+                val tf = typefaceFor(g.font)
+                if (tf != null) {
+                    p.typeface = tf
+                    s.fontSet = true
+                } else if (s.fontSet) {
+                    p.typeface = s.typeface
+                    s.fontSet = false
+                }
+ 
+                if (g.opacity < 100) p.alpha = 255 * g.opacity / 100
+            }
+        } finally {
+            settingOwn = false
+        }
+    }
+ 
+    // Модуль выключен: возвращаем всё, что меняли
+    private fun restoreEffects(ps: List<Paint>) {
+        settingOwn = true
+        try {
+            for (p in ps) {
+                val s = savedPaints[p] ?: continue
+                if (s.shaderSet) { p.shader = s.shader; s.shaderSet = false }
+                if (s.styleSet) { p.style = s.style; p.strokeWidth = s.strokeWidth; s.styleSet = false }
+                if (s.shadowSet) { restoreShadow(p, s); s.shadowSet = false }
+                if (s.fontSet) { p.typeface = s.typeface; s.fontSet = false }
+            }
+        } finally {
+            settingOwn = false
+        }
+    }
+ 
     private fun applyPaints(v: View, c: Int) {
         val ps = paintsCached(v)
-        if (c != 0) ps.forEach { it.color = c }
-        applyFilters(ps, c)
+        val customView = v !is TextView
+        if (c != 0) {
+            ps.forEach { it.color = c }
+            // Эффекты только для нарисованных часов, обычный TextView (статус-бар) не трогаем
+            if (customView) applyEffects(ps, v)
+        }
+        // Цветовой фильтр SRC_IN перекрасил бы градиент в один цвет, поэтому при градиенте его снимаем
+        applyFilters(ps, if (customView && cfg.gradient) 0 else c)
     }
-
+ 
     private fun recolorAll(v: View, c: Int) {
         if (v is TextView) v.setTextColor(c)
         applyPaints(v, c)
         if (v is ViewGroup) for (i in 0 until v.childCount) recolorAll(v.getChildAt(i), c)
     }
-
+ 
     // Структура класса в лог, один раз на класс
     private fun dump(v: View) {
         val name = v.javaClass.name
@@ -149,14 +310,18 @@ class ClockHook : IXposedHookLoadPackage {
             log("DUMP children(${v.childCount}) of $name: $kids")
         }
     }
-
+ 
     // Вокруг drawClock/onDraw: красим Paint и помечаем их как "активные"
     private val drawHook = object : XC_MethodHook() {
         override fun beforeHookedMethod(p: MethodHookParam) {
             val v = p.thisObject as? View ?: return
             val c = color()
             if (c == 0) {
-                if (originalFilters.isNotEmpty()) applyFilters(paintsCached(v), 0)
+                if (originalFilters.isNotEmpty() || savedPaints.isNotEmpty()) {
+                    val ps = paintsCached(v)
+                    applyFilters(ps, 0)
+                    restoreEffects(ps)
+                }
                 return
             }
             applyPaints(v, c)
@@ -168,7 +333,7 @@ class ClockHook : IXposedHookLoadPackage {
             depth++
             p.setObjectExtra("on", true)
         }
-
+ 
         override fun afterHookedMethod(p: MethodHookParam) {
             if (p.getObjectExtra("on") == true) {
                 depth--
@@ -179,7 +344,7 @@ class ClockHook : IXposedHookLoadPackage {
             }
         }
     }
-
+ 
     // После refreshColor/onThemeChanged часы выставляют свой цвет, красим обратно
     private val afterColorHook = object : XC_MethodHook() {
         override fun afterHookedMethod(p: MethodHookParam) {
@@ -192,14 +357,14 @@ class ClockHook : IXposedHookLoadPackage {
             }
         }
     }
-
+ 
     private val textHook = object : XC_MethodHook() {
         override fun afterHookedMethod(p: MethodHookParam) {
             val c = color()
             if (c != 0) (p.thisObject as? TextView)?.setTextColor(c)
         }
     }
-
+ 
     private fun hookClockView(v: View) {
         var k: Class<*>? = v.javaClass
         while (k != null && k != View::class.java && k != ViewGroup::class.java && k != Any::class.java) {
@@ -223,19 +388,19 @@ class ClockHook : IXposedHookLoadPackage {
             k = cls.superclass
         }
     }
-
+ 
     private fun hookTextClock(v: TextView) {
         val cls = v.javaClass
         if (!hooked.add("T:" + cls.name)) return
         runCatching { XposedBridge.hookAllMethods(cls, "onDarkChanged", textHook) }
         runCatching { XposedBridge.hookAllMethods(cls, "onColorsChanged", textHook) }
     }
-
+ 
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         if (lpparam.packageName != "com.android.systemui") return
         log("loaded in SystemUI")
-
-        // Paint.setColor: пока идёт отрисовка часов, подменяем цвет (альфа сохраняется)
+ 
+        // Paint.setColor: пока идёт отрисовка часов, подменяем цвет (альфа сохраняется и масштабируется прозрачностью)
         runCatching {
             XposedHelpers.findAndHookMethod(
                 Paint::class.java, "setColor", Int::class.javaPrimitiveType,
@@ -247,14 +412,15 @@ class ClockHook : IXposedHookLoadPackage {
                         val c = cached
                         if (c == 0) return
                         val orig = p.args[0] as Int
-                        p.args[0] = (orig and 0xFF000000.toInt()) or (c and 0x00FFFFFF)
+                        val alpha = ((orig ushr 24) * cfg.opacity) / 100
+                        p.args[0] = (alpha shl 24) or (c and 0x00FFFFFF)
                         if (logOnce.add("C:$activeName")) log("intercepted Paint.setColor in $activeName")
                     }
                 }
             )
         }
-
-        // Paint.setColorFilter: если часы сами ставят фильтр, подменяем на наш
+ 
+        // Paint.setColorFilter: если часы сами ставят фильтр, подменяем на наш (кроме режима градиента)
         runCatching {
             XposedHelpers.findAndHookMethod(
                 Paint::class.java, "setColorFilter", ColorFilter::class.java,
@@ -266,13 +432,33 @@ class ClockHook : IXposedHookLoadPackage {
                         if (list.none { it === p.thisObject }) return
                         val c = cached
                         if (c == 0) return
+                        if (cfg.gradient) return
                         p.args[0] = filterFor(c)
                         if (logOnce.add("F:$activeName")) log("intercepted Paint.setColorFilter in $activeName")
                     }
                 }
             )
         }
-
+ 
+        // Paint.setTypeface: если часы сами меняют шрифт во время отрисовки, подставляем выбранный
+        runCatching {
+            XposedHelpers.findAndHookMethod(
+                Paint::class.java, "setTypeface", Typeface::class.java,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(p: MethodHookParam) {
+                        if (settingOwn) return
+                        val list = activePaints
+                        if (list.isEmpty()) return
+                        if (list.none { it === p.thisObject }) return
+                        if (cached == 0) return
+                        val tf = typefaceFor(cfg.font) ?: return
+                        p.args[0] = tf
+                        if (logOnce.add("T:$activeName")) log("intercepted Paint.setTypeface in $activeName")
+                    }
+                }
+            )
+        }
+ 
         XposedBridge.hookAllMethods(View::class.java, "dispatchAttachedToWindow", object : XC_MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) {
                 val v = p.thisObject as View
@@ -291,3 +477,4 @@ class ClockHook : IXposedHookLoadPackage {
         })
     }
 }
+ 
