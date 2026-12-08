@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -29,18 +31,25 @@ private val TEXT = 0xFFFFFFFF.toInt()
 private val MUTED = 0xFF8C8C8C.toInt()
 private val ACCENT = 0xFFD71921.toInt()
  
-/** Точечные (dot-matrix) часы 12:34 для предпросмотра выбранного цвета. */
+/** Точечные (dot-matrix) часы 12:34 для предпросмотра цвета и эффектов (шрифт здесь не показывается). */
 private class DotClockView(ctx: Context) : View(ctx) {
  
-    var dotColor: Int = Color.WHITE
-        set(value) {
-            field = value
-            invalidate()
-        }
+    private var c1 = Color.WHITE
+    private var c2 = Color.WHITE
+    private var useGradient = false
+    private var dir = 2
+    private var useOutline = false
+    private var useGlow = false
+    private var opacity = 100
  
     private val on = Paint(Paint.ANTI_ALIAS_FLAG)
     private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1A1A1A.toInt() }
     private val time = "12:34"
+ 
+    init {
+        // Свечение (shadow layer) надёжно рисуется только в программном слое
+        setLayerType(LAYER_TYPE_SOFTWARE, null)
+    }
  
     private val glyphs = mapOf(
         '0' to arrayOf("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
@@ -56,13 +65,40 @@ private class DotClockView(ctx: Context) : View(ctx) {
         ':' to arrayOf("0", "0", "1", "0", "1", "0", "0")
     )
  
+    fun applyLook(
+        color: Int, color2: Int, gradient: Boolean, gradDir: Int,
+        outline: Boolean, glow: Boolean, opacityPercent: Int
+    ) {
+        c1 = color
+        c2 = color2
+        useGradient = gradient
+        dir = gradDir
+        useOutline = outline
+        useGlow = glow
+        opacity = opacityPercent
+        invalidate()
+    }
+ 
     override fun onDraw(canvas: Canvas) {
-        on.color = dotColor
         val cols = time.sumOf { (glyphs[it]?.get(0)?.length ?: 0) + 1 } - 1
         val rows = 7
         val cell = minOf(width / cols.toFloat(), height / rows.toFloat())
         val ox = (width - cell * cols) / 2f
         val oy = (height - cell * rows) / 2f
+ 
+        on.color = c1
+        on.alpha = 255 * opacity / 100
+        on.shader = if (useGradient) {
+            val x1 = if (dir == 1) ox else ox + cell * cols
+            val y1 = if (dir == 0) oy else oy + cell * rows
+            LinearGradient(ox, oy, x1, y1, c1, c2, Shader.TileMode.CLAMP)
+        } else {
+            null
+        }
+        on.style = if (useOutline) Paint.Style.STROKE else Paint.Style.FILL
+        on.strokeWidth = cell * 0.12f
+        if (useGlow) on.setShadowLayer(cell * 0.9f, 0f, 0f, c1) else on.clearShadowLayer()
+ 
         var x = 0
         for (ch in time) {
             val g = glyphs[ch] ?: continue
@@ -91,6 +127,17 @@ class MainActivity : Activity() {
     private val values = arrayOfNulls<TextView>(3)
     private var syncing = false
  
+    // Эффекты
+    private var gradient = false
+    private var color2 = 0xFF0A84FF.toInt()
+    private var gradDir = 2
+    private var outline = false
+    private var outlineW = 2
+    private var glow = false
+    private var glowR = 12
+    private var opacity = 100
+    private var font = "default"
+ 
     private val presets = intArrayOf(
         Color.WHITE,
         0xFFD71921.toInt(),
@@ -100,6 +147,15 @@ class MainActivity : Activity() {
         0xFF00E5FF.toInt(),
         0xFF0A84FF.toInt(),
         0xFFBF5AF2.toInt()
+    )
+ 
+    private val fonts = listOf(
+        "default" to "Стандарт",
+        "thin" to "Тонкий",
+        "light" to "Лёгкий",
+        "condensed" to "Узкий",
+        "mono" to "Моно",
+        "serif" to "Serif"
     )
  
     private val hexOnly = InputFilter { src, _, _, _, _, _ ->
@@ -115,6 +171,8 @@ class MainActivity : Activity() {
     }
  
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+ 
+    private fun vis(b: Boolean) = if (b) View.VISIBLE else View.GONE
  
     private fun rounded(fill: Int, radiusDp: Int, stroke: Int = 0, strokeDp: Int = 0) =
         GradientDrawable().apply {
@@ -134,6 +192,62 @@ class MainActivity : Activity() {
  
     private fun params(top: Int = 0, height: Int = WRAP_CONTENT) =
         LinearLayout.LayoutParams(MATCH_PARENT, height).apply { topMargin = dp(top) }
+ 
+    private fun chipParams() =
+        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { rightMargin = dp(8) }
+ 
+    private fun chip(label: String) = TextView(this).apply {
+        text = label
+        textSize = 12f
+        typeface = Typeface.MONOSPACE
+        gravity = Gravity.CENTER
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+    }
+ 
+    private fun styleChip(tv: TextView, selected: Boolean) {
+        tv.setTextColor(if (selected) BG else TEXT)
+        tv.background = rounded(if (selected) TEXT else Color.TRANSPARENT, 18, LINE_STRONG, 1)
+    }
+ 
+    /** Чип-переключатель: включено / выключено. */
+    private fun toggle(label: String, initial: Boolean, onChange: (Boolean) -> Unit): TextView {
+        var state = initial
+        val tv = chip(label)
+        styleChip(tv, state)
+        tv.setOnClickListener {
+            state = !state
+            styleChip(tv, state)
+            onChange(state)
+        }
+        return tv
+    }
+ 
+    /** Ряд с ползунком: подпись, ползунок, значение. */
+    private fun seekRow(label: String, lo: Int, hi: Int, init: Int, onChange: (Int) -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val valueView = mono(init.toString(), 12f, MUTED).apply { gravity = Gravity.END }
+        row.addView(mono(label, 11f, MUTED), LinearLayout.LayoutParams(dp(84), WRAP_CONTENT))
+        val sb = SeekBar(this).apply {
+            this.max = hi - lo
+            progress = init - lo
+            progressTintList = ColorStateList.valueOf(TEXT)
+            progressBackgroundTintList = ColorStateList.valueOf(0xFF2A2A2A.toInt())
+            thumbTintList = ColorStateList.valueOf(TEXT)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) {
+                    val v = p + lo
+                    valueView.text = v.toString()
+                    onChange(v)
+                }
+ 
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        row.addView(sb, LinearLayout.LayoutParams(0, dp(40), 1f))
+        row.addView(valueView, LinearLayout.LayoutParams(dp(36), WRAP_CONTENT))
+        return row
+    }
  
     private fun pill(
         label: String,
@@ -166,6 +280,17 @@ class MainActivity : Activity() {
  
         val p = prefs()
         val saved = p?.getInt("color", Color.WHITE) ?: Color.WHITE
+        if (p != null) {
+            gradient = p.getBoolean("gradient", false)
+            color2 = p.getInt("color2", color2)
+            gradDir = p.getInt("gradDir", 2)
+            outline = p.getBoolean("outline", false)
+            outlineW = p.getInt("outlineW", 2).coerceIn(1, 8)
+            glow = p.getBoolean("glow", false)
+            glowR = p.getInt("glowR", 12).coerceIn(2, 40)
+            opacity = p.getInt("opacity", 100).coerceIn(10, 100)
+            font = p.getString("font", "default") ?: "default"
+        }
  
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -304,12 +429,127 @@ class MainActivity : Activity() {
             params(10)
         )
  
+        // ---------- Эффекты ----------
+        root.addView(mono("Эффекты", 10f, MUTED), params(32))
+ 
+        // Градиент: второй цвет и направление
+        val gradBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = vis(gradient)
+        }
+        gradBox.addView(mono("Второй цвет", 10f, MUTED), params(4))
+        val swatches2 = LinearLayout(this)
+        presets.forEach { c ->
+            swatches2.addView(
+                View(this).apply {
+                    background = rounded(c, 18, LINE_STRONG, 1)
+                    setOnClickListener {
+                        color2 = c
+                        refresh()
+                    }
+                },
+                LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(12) }
+            )
+        }
+        gradBox.addView(
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(swatches2)
+            },
+            params(8)
+        )
+        gradBox.addView(mono("Направление", 10f, MUTED), params(16))
+        val dirRow = LinearLayout(this)
+        val dirChips = listOf("→", "↓", "↘").mapIndexed { index, label ->
+            chip(label).also { dirRow.addView(it, chipParams()) }
+        }
+        fun styleDirs() = dirChips.forEachIndexed { i, tv -> styleChip(tv, i == gradDir) }
+        dirChips.forEachIndexed { i, tv ->
+            tv.setOnClickListener {
+                gradDir = i
+                styleDirs()
+                refresh()
+            }
+        }
+        styleDirs()
+        gradBox.addView(dirRow, params(8))
+ 
+        root.addView(
+            toggle("Градиент", gradient) {
+                gradient = it
+                gradBox.visibility = vis(it)
+                refresh()
+            },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12) }
+        )
+        root.addView(gradBox, params())
+ 
+        // Контур
+        val outlineBox = seekRow("Толщина", 1, 8, outlineW) {
+            outlineW = it
+            refresh()
+        }
+        outlineBox.visibility = vis(outline)
+        root.addView(
+            toggle("Контур (пустые цифры)", outline) {
+                outline = it
+                outlineBox.visibility = vis(it)
+                refresh()
+            },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(16) }
+        )
+        root.addView(outlineBox, params(4))
+ 
+        // Свечение
+        val glowBox = seekRow("Радиус", 2, 40, glowR) {
+            glowR = it
+            refresh()
+        }
+        glowBox.visibility = vis(glow)
+        root.addView(
+            toggle("Свечение", glow) {
+                glow = it
+                glowBox.visibility = vis(it)
+                refresh()
+            },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(16) }
+        )
+        root.addView(glowBox, params(4))
+ 
+        // Прозрачность
+        root.addView(
+            seekRow("Прозрачн.", 10, 100, opacity) {
+                opacity = it
+                refresh()
+            },
+            params(16)
+        )
+ 
+        // Шрифт
+        root.addView(mono("Шрифт (в предпросмотре не виден)", 10f, MUTED), params(20))
+        val fontRow = LinearLayout(this)
+        val fontChips = fonts.map { (_, label) ->
+            chip(label).also { fontRow.addView(it, chipParams()) }
+        }
+        fun styleFonts() = fontChips.forEachIndexed { i, tv -> styleChip(tv, fonts[i].first == font) }
+        fontChips.forEachIndexed { i, tv ->
+            tv.setOnClickListener {
+                font = fonts[i].first
+                styleFonts()
+            }
+        }
+        styleFonts()
+        root.addView(
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(fontRow)
+            },
+            params(8)
+        )
+ 
         // Кнопки
         root.addView(pill("Применить", filled = true) { save(true) }, params(32, dp(56)))
-        root.addView(pill("Сбросить", filled = false) {
-            setColor(Color.WHITE)
-            save(false)
-        }, params(10, dp(56)))
+        root.addView(pill("Сбросить", filled = false) { resetAll() }, params(10, dp(56)))
         root.addView(
             pill("Перезапустить SystemUI (root)", filled = false, muted = true) { restartSystemUi() },
             params(10, dp(56))
@@ -351,7 +591,7 @@ class MainActivity : Activity() {
     }
  
     private fun refresh() {
-        clock.dotColor = current()
+        clock.applyLook(current(), color2, gradient, gradDir, outline, glow, opacity)
         for (i in 0..2) values[i]?.text = bars[i]!!.progress.toString()
     }
  
@@ -361,8 +601,36 @@ class MainActivity : Activity() {
             toast("Включите модуль в LSPosed и перезапустите приложение")
             return
         }
-        p.edit().putBoolean("enabled", enabled).putInt("color", current()).apply()
+        p.edit()
+            .putBoolean("enabled", enabled)
+            .putInt("color", current())
+            .putBoolean("gradient", gradient)
+            .putInt("color2", color2)
+            .putInt("gradDir", gradDir)
+            .putBoolean("outline", outline)
+            .putInt("outlineW", outlineW)
+            .putBoolean("glow", glow)
+            .putInt("glowR", glowR)
+            .putInt("opacity", opacity)
+            .putString("font", font)
+            .apply()
         toast(if (enabled) "Сохранено. Перезапустите SystemUI или заблокируйте экран" else "Сброшено")
+    }
+ 
+    /** Сбрасывает цвет и все эффекты, выключает модуль и перерисовывает экран с настройками по умолчанию. */
+    private fun resetAll() {
+        gradient = false
+        color2 = 0xFF0A84FF.toInt()
+        gradDir = 2
+        outline = false
+        outlineW = 2
+        glow = false
+        glowR = 12
+        opacity = 100
+        font = "default"
+        setColor(Color.WHITE)
+        save(false)
+        recreate()
     }
  
     private fun restartSystemUi() {
