@@ -1,146 +1,147 @@
 <div align="center">
-
+ 
 # Nothing clock+
-
-**Свои цвета, стили и эффекты для часов на экране блокировки Nothing OS**
-
-Xposed-модуль для LSPosed / Vector
-
+ 
+**Custom colors, styles and effects for the Nothing OS lock screen clock**
+ 
+An Xposed module for LSPosed / Vector
+ 
 [![Build](https://github.com/js82ksd/Nothing-clock-plus/actions/workflows/build.yml/badge.svg)](https://github.com/js82ksd/Nothing-clock-plus/actions/workflows/build.yml)
 ![Status](https://img.shields.io/badge/status-beta-D71921)
 ![Nothing OS](https://img.shields.io/badge/Nothing%20OS-4.1-000000)
 ![Android](https://img.shields.io/badge/Android-10%2B-3DDC84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
-
-**Русский** · [English](README.en.md)
-
+ 
+[Русский](README.ru.md) · **English**
+ 
 </div>
-
+ 
 ---
-
+ 
 > [!WARNING]
-> Модуль в стадии **beta** и не связан с компанией Nothing Technology Limited. Используйте на свой риск.
-
-## Возможности
-
-- 🎨 **Любой цвет:** ползунки **R, G, B**, ввод **HEX-кода** и готовая палитра
-- 🔴 **Свои стили часов:** Точки, Пиксели, Сегменты, Тонкий, Жирный. Рисуются самим модулем, подходят под любую область часов
-- ✨ **Эффекты:** градиент, контур, свечение и прозрачность для своих стилей и штатных часов, смена шрифта для штатных
-- 🌙 **Свои часы на AOD** (экран всегда включён), по желанию
-- 👀 **Предпросмотр** выбранного стиля и эффектов прямо в приложении
-- 🕐 Работает со штатными стилями Nothing OS: точечным, сегментным, графическим и другими
-- 📱 Красит часы в статус-баре
-- ↩️ Возврат к стандартному виду одной кнопкой
-- 🔄 Кнопка перезапуска SystemUI (нужен root)
-
-## Требования
-
-| Что нужно | Подробности |
+> This module is in **beta** and is not affiliated with Nothing Technology Limited. Use at your own risk.
+ 
+## Features
+ 
+- 🎨 **Any color:** **R, G, B** sliders, **HEX code** input and a ready-made palette
+- 🔴 **Custom clock styles:** Dots, Pixels, Segments, Thin, Bold. Drawn by the module itself and fit any clock area
+- ✨ **Effects:** gradient, outline, glow and opacity for custom styles and the stock clock, plus font switching for the stock clock
+- 🌙 **Custom clock on AOD** (Always-On Display), optional
+- 👀 **Live preview** of the selected style and effects right in the app
+- 🕐 Works with the stock Nothing OS styles: dot, segment, graphic and others
+- 📱 Colors the status bar clock
+- ↩️ Restore the default look with one tap
+- 🔄 SystemUI restart button (requires root)
+ 
+## Requirements
+ 
+| What you need | Details |
 |---|---|
-| Телефон | Nothing с **Nothing OS 4.1** (на других версиях не проверялось, названия классов могут отличаться) |
-| Root | Magisk, KernelSU или аналог |
-| Фреймворк | **LSPosed** или **Vector** (форк LSPosed) |
-
-## Установка
-
-1. Скачайте `app-debug.apk` на странице [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) (последний релиз с пометкой *Pre-release*).
-2. Установите APK.
-3. Выдайте root-права **вручную** в менеджере root (Magisk, KernelSU и т. д.): откройте список приложений с доступом суперпользователя, найдите *Nothing clock+* и разрешите доступ. Запрос может не появиться сам. Root нужен только для кнопки перезапуска SystemUI.
-4. Откройте **LSPosed / Vector → Модули**, включите *Nothing clock+* и отметьте область **System UI**.
-
-## Использование
-
-1. Откройте приложение *Nothing clock+*.
-2. Выберите цвет ползунками, HEX-кодом или из палитры.
-3. Выберите **стиль часов**: «Стандарт» оставляет штатные часы Nothing OS, остальные рисует модуль.
-4. При желании добавьте эффекты и включите **Свой стиль на AOD**.
-5. Нажмите **Применить**.
-6. Нажмите **Перезапустить SystemUI** (нужен root) или заблокируйте и снова включите экран.
-
+| Phone | A Nothing phone running **Nothing OS 4.1** (other versions are untested, class names may differ) |
+| Root | Magisk, KernelSU or similar |
+| Framework | **LSPosed** or **Vector** (an LSPosed fork) |
+ 
+## Installation
+ 
+1. Download `app-debug.apk` from the [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) page (the latest release marked *Pre-release*).
+2. Install the APK.
+3. Grant root access **manually** in your root manager (Magisk, KernelSU, etc.): open the list of apps with superuser access, find *Nothing clock+* and allow it. The prompt may not appear on its own. Root is only needed for the Restart SystemUI button.
+4. Open **LSPosed / Vector → Modules**, enable *Nothing clock+* and select the **System UI** scope.
+ 
+## Usage
+ 
+1. Open the *Nothing clock+* app.
+2. Pick a color with the sliders, a HEX code or the palette.
+3. Choose a **clock style**: "Standard" keeps the stock Nothing OS clock, the others are drawn by the module.
+4. Optionally add effects and enable **Custom style on AOD**.
+5. Tap **Apply**.
+6. Tap **Restart SystemUI** (requires root), or lock and unlock the screen.
+ 
 > [!NOTE]
-> Цвет и настройки читаются из настроек модуля не чаще раза в секунду. Новый вид вступает в силу, когда часы перерисовываются или появляются на экране.
-
-### Стили часов
-
-| Стиль | Описание |
+> The color and settings are read from the module's preferences at most once per second. The new look takes effect when the clock is redrawn or appears on screen.
+ 
+### Clock styles
+ 
+| Style | Description |
 |---|---|
-| Стандарт | Штатные часы Nothing OS, меняется только цвет и эффекты |
-| Точки | Цифры из круглых точек (матрица 5×7) |
-| Пиксели | То же, но квадратными пикселями |
-| Сегменты | Классические семисегментные цифры |
-| Тонкий | Тонкий системный шрифт |
-| Жирный | Жирный системный шрифт |
-
-Свои стили сами подбирают раскладку: в одну строку (`12:34`) для широкой области и стопкой (часы над минутами) для высокой.
-
-## Как это работает
-
-Часы на экране блокировки в Nothing OS рисует SystemUI собственными view (`com.nothing.systemui.shared.clocks.view.*`), а не обычным `TextView`, поэтому `setTextColor` не помогает.
-
-Модуль хукает SystemUI и:
-
-1. Находит view часов и перехватывает `drawClock` / `onDraw`.
-2. Для **штатных** часов на время отрисовки подменяет параметры `Paint`: цвет (`Paint.setColor`), градиент, контур, тень, шрифт и прозрачность.
-3. Для стилей, где цифры нарисованы готовыми картинками (`Bitmap`), ставит цветовой фильтр `PorterDuffColorFilter` (режим `SRC_IN`).
-4. Для **своих** стилей рисует часы сам на `Canvas` и пропускает оригинальный код. Любая ошибка при этом откатывается на штатные часы, а после трёх ошибок подряд свой стиль отключается до перезапуска SystemUI.
-5. После `refreshColor`, `onThemeChanged` и подобных методов перекрашивает вложенные текстовые view.
-
-Настройки передаются из приложения в SystemUI через `XSharedPreferences` (поддерживается LSPosed / Vector). Один и тот же код стиля рисует и предпросмотр в приложении, и часы на экране блокировки.
-
-## Решение проблем
-
-Смотрите логи (на ПК с adb):
-
+| Standard | The stock Nothing OS clock; only the color and effects change |
+| Dots | Digits made of round dots (5×7 matrix) |
+| Pixels | Same as Dots, but with square pixels |
+| Segments | Classic seven-segment digits |
+| Thin | A thin system font |
+| Bold | A bold system font |
+ 
+Custom styles choose their layout automatically: a single line (`12:34`) for a wide area and a stacked layout (hours above minutes) for a tall one.
+ 
+## How it works
+ 
+The lock screen clock in Nothing OS is drawn by SystemUI using its own views (`com.nothing.systemui.shared.clocks.view.*`) rather than a regular `TextView`, so `setTextColor` has no effect.
+ 
+The module hooks SystemUI and:
+ 
+1. Finds the clock view and intercepts `drawClock` / `onDraw`.
+2. For the **stock** clock, temporarily swaps `Paint` parameters while drawing: color (`Paint.setColor`), gradient, outline, shadow, font and opacity.
+3. For styles whose digits are pre-rendered images (`Bitmap`), applies a `PorterDuffColorFilter` color filter (`SRC_IN` mode).
+4. For **custom** styles, draws the clock itself on a `Canvas` and skips the original code. Any error falls back to the stock clock, and after three consecutive errors the custom style is disabled until SystemUI restarts.
+5. After `refreshColor`, `onThemeChanged` and similar methods, recolors nested text views.
+ 
+Settings are passed from the app to SystemUI via `XSharedPreferences` (supported by LSPosed / Vector). The same style code draws both the in-app preview and the lock screen clock.
+ 
+## Troubleshooting
+ 
+Check the logs (from a PC with adb):
+ 
 ```bash
 # Windows
 adb logcat | findstr ClockColor
-
+ 
 # Linux / macOS
 adb logcat | grep ClockColor
 ```
-
-| Строка в логе | Что значит |
+ 
+| Log line | Meaning |
 |---|---|
-| `loaded in SystemUI` | модуль загрузился в SystemUI |
-| `clock view <класс>` | найден view часов |
-| `draw hook active in <класс>, paints=N` | хук отрисовки работает, найдено N объектов `Paint` |
-| `intercepted Paint.setColor ... / setColorFilter ... / setTypeface ...` | параметры штатных часов успешно подменяются |
-| `custom style <id> drawn in <класс>` | свой стиль нарисовал часы |
-| `custom style failed (N)` | ошибка в своём стиле, на этот кадр остались штатные часы |
-
-**Если цвет не меняется:**
-
-- Проверьте, что модуль включён в LSPosed / Vector и отмечена область **System UI**.
-- Перезапустите SystemUI или перезагрузите телефон после установки новой версии.
-- Если кнопка «Перезапустить SystemUI» ничего не делает, проверьте, что приложению выдан root вручную (см. «Установка», шаг 3).
-- Если для какого-то стиля нет строк `draw hook active`, откройте [issue](https://github.com/js82ksd/Nothing-clock-plus/issues) и приложите лог со строками `ClockColor`.
-
-**Если свой стиль не появляется:** убедитесь, что выбран не «Стандарт» и нажато «Применить», затем перезапустите SystemUI. Если в логе есть `custom style failed`, пришлите эту строку в issue.
-
-## Ограничения
-
-- Названия внутренних классов Nothing OS могут меняться при обновлениях системы, и тогда часть стилей придётся доработать.
-- Цвет не применяется мгновенно, пока часы не перерисуются.
-- Некоторые штатные стили могут красить не все элементы (например, дату или погоду).
-- Эффекты на штатных часах зависят от того, как конкретный стиль рисует цифры. Если цифры нарисованы готовыми картинками, градиент, контур и шрифт не сработают, останется цвет и прозрачность. Градиент отключает цветовой фильтр, поэтому для таких стилей его лучше не включать.
-- Шрифт меняется только у штатных часов, у своих стилей форма цифр задана стилем.
-- Свои стили заменяют часы на экране блокировки целиком. Дата и погода остаются штатными.
-- На AOD свой стиль рисуется без свечения. Экран всегда включён, поэтому лучше выбирать тёмные цвета и умеренную прозрачность. Режим экспериментальный.
-
-## Сборка из исходников
-
+| `loaded in SystemUI` | the module has loaded into SystemUI |
+| `clock view <class>` | a clock view was found |
+| `draw hook active in <class>, paints=N` | the draw hook is working, N `Paint` objects found |
+| `intercepted Paint.setColor ... / setColorFilter ... / setTypeface ...` | stock clock parameters are being overridden successfully |
+| `custom style <id> drawn in <class>` | a custom style drew the clock |
+| `custom style failed (N)` | an error in a custom style; the stock clock was kept for that frame |
+ 
+**If the color doesn't change:**
+ 
+- Make sure the module is enabled in LSPosed / Vector and the **System UI** scope is selected.
+- Restart SystemUI or reboot your phone after installing a new version.
+- If the "Restart SystemUI" button does nothing, make sure root was granted to the app manually (see "Installation", step 3).
+- If there are no `draw hook active` lines for a particular style, open an [issue](https://github.com/js82ksd/Nothing-clock-plus/issues) and attach the log lines containing `ClockColor`.
+ 
+**If a custom style doesn't show up:** make sure the style isn't set to "Standard" and that you tapped "Apply", then restart SystemUI. If the log contains `custom style failed`, include that line in your issue.
+ 
+## Limitations
+ 
+- Internal Nothing OS class names may change with system updates, in which case some styles will need to be updated.
+- The color isn't applied instantly; it takes effect once the clock is redrawn.
+- Some stock styles may not color every element (for example, the date or weather).
+- Effects on the stock clock depend on how a particular style draws its digits. If the digits are pre-rendered images, gradient, outline and font won't work, and only color and opacity will apply. A gradient disables the color filter, so it's best not to enable it for such styles.
+- The font only changes for the stock clock; for custom styles, the digit shapes are defined by the style.
+- Custom styles replace the entire lock screen clock. The date and weather stay stock.
+- On AOD, custom styles are drawn without glow. Since the display is always on, darker colors and moderate opacity are recommended. This mode is experimental.
+ 
+## Building from source
+ 
 ```bash
 git clone https://github.com/js82ksd/Nothing-clock-plus.git
 cd Nothing-clock-plus
 ./gradlew assembleDebug
 ```
-
-APK появится в `app/build/outputs/apk/debug/`. Сборка также запускается автоматически через GitHub Actions.
-
-## Добавить свой стиль
-
-Стиль это один класс, реализующий `ClockStyle` (`app/src/main/java/com/example/clockcolor/ClockStyle.kt`): метод `draw` получает `Canvas`, размеры области, время и параметры внешнего вида (`Look`). Добавьте экземпляр в список `ClockStyles.all`, и стиль появится в приложении и в предпросмотре автоматически.
-
-## Лицензия
-
-Подробности в файле [LICENSE](LICENSE).
+ 
+The APK will appear in `app/build/outputs/apk/debug/`. Builds also run automatically via GitHub Actions.
+ 
+## Adding your own style
+ 
+A style is a single class implementing `ClockStyle` (`app/src/main/java/com/example/clockcolor/ClockStyle.kt`): its `draw` method receives a `Canvas`, the area size, the time and appearance parameters (`Look`). Add an instance to the `ClockStyles.all` list and the style will appear in the app and the preview automatically.
+ 
+## License
+ 
+See the [LICENSE](LICENSE) file for details.
+ 
