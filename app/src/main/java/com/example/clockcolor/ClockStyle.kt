@@ -3,7 +3,10 @@ package com.example.clockcolor
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import java.util.Calendar
  
 /** Внешний вид, который стиль применяет к своим фигурам. Все размеры в пикселях. */
@@ -32,7 +35,13 @@ interface ClockStyle {
 }
  
 object ClockStyles {
-    val all: List<ClockStyle> = listOf(DotMatrixStyle())
+    val all: List<ClockStyle> = listOf(
+        DotMatrixStyle(),
+        PixelStyle(),
+        SegmentStyle(),
+        TextStyle("thin", "Тонкий", "sans-serif-thin"),
+        TextStyle("bold", "Жирный", "sans-serif-black")
+    )
  
     fun byId(id: String): ClockStyle? = all.firstOrNull { it.id == id }
  
@@ -43,15 +52,49 @@ object ClockStyles {
     }
 }
  
-/**
- * Точечный стиль: цифры из отдельных круглых точек (матрица 5x7).
- * Если область высокая, часы рисуются стопкой (часы над минутами), если широкая, в одну строку.
- * Незажжённые точки показаны едва заметными.
- */
-class DotMatrixStyle : ClockStyle {
+/** Общая настройка кисти под Look: цвет, прозрачность, градиент, контур, свечение. Возвращает толщину контура (0 если выключен). */
+internal object StyleUtil {
+    fun configure(
+        on: Paint, off: Paint?, look: Look,
+        left: Float, top: Float, right: Float, bottom: Float,
+        maxStroke: Float
+    ): Float {
+        val alpha = 255 * look.opacity / 100
+        on.color = look.color
+        on.alpha = alpha
+        on.shader = if (look.gradient) {
+            val x1 = if (look.gradDir == 1) left else right
+            val y1 = if (look.gradDir == 0) top else bottom
+            LinearGradient(left, top, x1, y1, look.color, look.color2, Shader.TileMode.CLAMP)
+        } else {
+            null
+        }
+        val ring: Float
+        if (look.outline) {
+            ring = minOf(look.outlineWidthPx, maxStroke).coerceAtLeast(1f)
+            on.style = Paint.Style.STROKE
+            on.strokeWidth = ring
+        } else {
+            ring = 0f
+            on.style = Paint.Style.FILL
+        }
+        if (look.glow) on.setShadowLayer(look.glowRadiusPx, 0f, 0f, look.color) else on.clearShadowLayer()
  
-    override val id = "dotmatrix"
-    override val title = "Точки"
+        // Незажжённые элементы: едва заметные, без градиента и свечения
+        if (off != null) {
+            off.color = look.color
+            off.alpha = alpha / 8
+            off.style = Paint.Style.FILL
+        }
+        return ring
+    }
+}
+ 
+/**
+ * Основа для стилей из сетки 5x7 (точки, пиксели).
+ * Если область высокая, часы рисуются стопкой (часы над минутами), если широкая, в одну строку.
+ */
+abstract class GridStyle : ClockStyle {
  
     private val on = Paint(Paint.ANTI_ALIAS_FLAG)
     private val off = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -59,7 +102,12 @@ class DotMatrixStyle : ClockStyle {
     private var cell = 0f
     private var ox = 0f
     private var oy = 0f
-    private var ringWidth = 0f
+    private var ring = 0f
+ 
+    /** Доля клетки, которую занимает фигура (0.38 для точек, 0.44 для пикселей). */
+    protected abstract val fill: Float
+ 
+    protected abstract fun drawCell(canvas: Canvas, cx: Float, cy: Float, r: Float, paint: Paint)
  
     private val glyphs = mapOf(
         '0' to arrayOf("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
@@ -91,7 +139,7 @@ class DotMatrixStyle : ClockStyle {
         ox = (w - cell * cols) / 2f
         oy = (h - cell * rows) / 2f
  
-        configure(cols, rows, look)
+        ring = StyleUtil.configure(on, off, look, ox, oy, ox + cell * cols, oy + cell * rows, cell * 0.3f)
  
         if (stacked) {
             glyph(canvas, a[0], 0, 0)
@@ -107,48 +155,181 @@ class DotMatrixStyle : ClockStyle {
         }
     }
  
-    private fun configure(cols: Int, rows: Int, look: Look) {
-        val alpha = 255 * look.opacity / 100
- 
-        on.color = look.color
-        on.alpha = alpha
-        on.shader = if (look.gradient) {
-            val x1 = if (look.gradDir == 1) ox else ox + cell * cols
-            val y1 = if (look.gradDir == 0) oy else oy + cell * rows
-            LinearGradient(ox, oy, x1, y1, look.color, look.color2, Shader.TileMode.CLAMP)
-        } else {
-            null
-        }
-        if (look.outline) {
-            ringWidth = minOf(look.outlineWidthPx, cell * 0.3f).coerceAtLeast(1f)
-            on.style = Paint.Style.STROKE
-            on.strokeWidth = ringWidth
-        } else {
-            ringWidth = 0f
-            on.style = Paint.Style.FILL
-        }
-        if (look.glow) on.setShadowLayer(look.glowRadiusPx, 0f, 0f, look.color) else on.clearShadowLayer()
- 
-        // Незажжённые точки: едва заметные, без градиента и свечения
-        off.color = look.color
-        off.alpha = alpha / 8
-        off.style = Paint.Style.FILL
-    }
- 
     private fun glyph(canvas: Canvas, ch: Char, col0: Int, row0: Int) {
         val g = glyphs[ch] ?: return
-        val r = cell * 0.38f
+        val r = cell * fill
         for (r0 in g.indices) {
             val line = g[r0]
             for (c0 in line.indices) {
                 val cx = ox + (col0 + c0 + 0.5f) * cell
                 val cy = oy + (row0 + r0 + 0.5f) * cell
                 if (line[c0] == '1') {
-                    canvas.drawCircle(cx, cy, r - ringWidth / 2f, on)
+                    drawCell(canvas, cx, cy, r - ring / 2f, on)
                 } else {
-                    canvas.drawCircle(cx, cy, r * 0.6f, off)
+                    drawCell(canvas, cx, cy, r * 0.6f, off)
                 }
             }
+        }
+    }
+}
+ 
+/** Круглые точки. */
+class DotMatrixStyle : GridStyle() {
+    override val id = "dotmatrix"
+    override val title = "Точки"
+    override val fill = 0.38f
+ 
+    override fun drawCell(canvas: Canvas, cx: Float, cy: Float, r: Float, paint: Paint) {
+        canvas.drawCircle(cx, cy, r, paint)
+    }
+}
+ 
+/** Квадратные пиксели со слегка скруглёнными углами. */
+class PixelStyle : GridStyle() {
+    override val id = "pixels"
+    override val title = "Пиксели"
+    override val fill = 0.44f
+ 
+    override fun drawCell(canvas: Canvas, cx: Float, cy: Float, r: Float, paint: Paint) {
+        canvas.drawRoundRect(cx - r, cy - r, cx + r, cy + r, r * 0.3f, r * 0.3f, paint)
+    }
+}
+ 
+/** Семисегментные цифры из скруглённых полос. Незажжённые сегменты едва видны. */
+class SegmentStyle : ClockStyle {
+ 
+    override val id = "segments"
+    override val title = "Сегменты"
+ 
+    private val on = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val off = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+ 
+    private val segs = mapOf(
+        '0' to "abcdef", '1' to "bc", '2' to "abdeg", '3' to "abcdg", '4' to "bcfg",
+        '5' to "acdfg", '6' to "acdefg", '7' to "abc", '8' to "abcdefg", '9' to "abcdfg"
+    )
+ 
+    // Размеры в условных единицах: цифра 10 x 18, толщина полосы 2.4, зазор между полосами 0.35
+    private val dw = 10f
+    private val dh = 18f
+    private val t = 2.4f
+    private val g = 0.35f
+ 
+    override fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look) {
+        if (w <= 0 || h <= 0) return
+        val a = hh.padStart(2, '0')
+        val b = mm.padStart(2, '0')
+ 
+        // В строку: ширина 54, высота 18. Стопкой: ширина 23, высота 40
+        val sRow = minOf(w / 54f, h / 18f)
+        val sStack = minOf(w / 23f, h / 40f)
+        val stacked = sStack > sRow
+        val s = if (stacked) sStack else sRow
+        val tw = (if (stacked) 23f else 54f) * s
+        val th = (if (stacked) 40f else 18f) * s
+        val ox = (w - tw) / 2f
+        val oy = (h - th) / 2f
+ 
+        val ring = StyleUtil.configure(on, off, look, ox, oy, ox + tw, oy + th, t * s * 0.4f)
+ 
+        if (stacked) {
+            digit(canvas, a[0], ox, oy, s, ring)
+            digit(canvas, a[1], ox + 13f * s, oy, s, ring)
+            digit(canvas, b[0], ox, oy + 22f * s, s, ring)
+            digit(canvas, b[1], ox + 13f * s, oy + 22f * s, s, ring)
+        } else {
+            digit(canvas, a[0], ox, oy, s, ring)
+            digit(canvas, a[1], ox + 13f * s, oy, s, ring)
+            colon(canvas, ox + 27f * s, oy, s, ring)
+            digit(canvas, b[0], ox + 31f * s, oy, s, ring)
+            digit(canvas, b[1], ox + 44f * s, oy, s, ring)
+        }
+    }
+ 
+    private fun bar(canvas: Canvas, x: Float, y: Float, s: Float, l: Float, tp: Float, r: Float, bt: Float, ring: Float, paint: Paint) {
+        rect.set(x + l * s, y + tp * s, x + r * s, y + bt * s)
+        if (ring > 0f && paint === on) rect.inset(ring / 2f, ring / 2f)
+        val rad = t / 2f * s
+        canvas.drawRoundRect(rect, rad, rad, paint)
+    }
+ 
+    private fun digit(canvas: Canvas, ch: Char, x: Float, y: Float, s: Float, ring: Float) {
+        val lit = segs[ch] ?: ""
+        val mid = dh / 2f
+        // Горизонтальные: a (верх), g (середина), d (низ). Вертикальные: f, b (верхние), e, c (нижние)
+        val hl = t * 0.6f
+        val hr = dw - t * 0.6f
+        val upTop = t + g
+        val upBot = mid - t / 2f - g
+        val loTop = mid + t / 2f + g
+        val loBot = dh - t - g
+        fun p(seg: Char) = if (lit.contains(seg)) on else off
+        bar(canvas, x, y, s, hl, 0f, hr, t, ring, p('a'))
+        bar(canvas, x, y, s, hl, mid - t / 2f, hr, mid + t / 2f, ring, p('g'))
+        bar(canvas, x, y, s, hl, dh - t, hr, dh, ring, p('d'))
+        bar(canvas, x, y, s, 0f, upTop, t, upBot, ring, p('f'))
+        bar(canvas, x, y, s, dw - t, upTop, dw, upBot, ring, p('b'))
+        bar(canvas, x, y, s, 0f, loTop, t, loBot, ring, p('e'))
+        bar(canvas, x, y, s, dw - t, loTop, dw, loBot, ring, p('c'))
+    }
+ 
+    private fun colon(canvas: Canvas, cx: Float, y: Float, s: Float, ring: Float) {
+        val r = t / 2f * s - ring / 2f
+        canvas.drawCircle(cx, y + dh * 0.33f * s, r, on)
+        canvas.drawCircle(cx, y + dh * 0.67f * s, r, on)
+    }
+}
+ 
+/** Цифры системным шрифтом (тонким или жирным), размер подбирается под область. */
+class TextStyle(
+    override val id: String,
+    override val title: String,
+    private val face: String
+) : ClockStyle {
+ 
+    private val on = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val bounds = Rect()
+    private val typeface: Typeface by lazy { Typeface.create(face, Typeface.NORMAL) }
+ 
+    override fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look) {
+        if (w <= 0 || h <= 0) return
+        val a = hh.padStart(2, '0')
+        val b = mm.padStart(2, '0')
+        val row = "$a:$b"
+ 
+        // Меряем на эталонном размере 100 без эффектов
+        on.typeface = typeface
+        on.style = Paint.Style.FILL
+        on.shader = null
+        on.clearShadowLayer()
+        on.textSize = 100f
+        on.getTextBounds("0123456789", 0, 10, bounds)
+        val digitH = bounds.height().toFloat()
+        if (digitH <= 0f) return
+        val wRow = on.measureText(row)
+        val wStack = maxOf(on.measureText(a), on.measureText(b))
+ 
+        // Стопкой: две строки цифр и промежуток в четверть высоты цифры
+        val sRow = minOf(w / wRow, h / digitH)
+        val sStack = minOf(w / wStack, h / (digitH * 2.25f))
+        val stacked = sStack > sRow
+        val s = if (stacked) sStack else sRow
+        val dh = digitH * s
+        val tw = (if (stacked) wStack else wRow) * s
+        val th = if (stacked) dh * 2.25f else dh
+        val left = (w - tw) / 2f
+        val top = (h - th) / 2f
+ 
+        on.textSize = 100f * s
+        StyleUtil.configure(on, null, look, left, top, left + tw, top + th, dh * 0.08f)
+ 
+        val cx = w / 2f
+        if (stacked) {
+            canvas.drawText(a, cx, top + dh, on)
+            canvas.drawText(b, cx, top + dh * 2.25f, on)
+        } else {
+            canvas.drawText(row, cx, top + dh, on)
         }
     }
 }
