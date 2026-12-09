@@ -1,7 +1,9 @@
 package com.example.clockcolor
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
@@ -21,6 +23,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
+import java.util.Locale
 
 // Палитра в стиле Nothing: чёрный, монохром, красный акцент
 private val BG = 0xFF000000.toInt()
@@ -87,13 +90,50 @@ class MainActivity : Activity() {
     )
 
     private val fonts = listOf(
-        "default" to "Стандарт",
-        "thin" to "Тонкий",
-        "light" to "Лёгкий",
-        "condensed" to "Узкий",
-        "mono" to "Моно",
-        "serif" to "Serif"
+        "default" to R.string.font_default,
+        "thin" to R.string.font_thin,
+        "light" to R.string.font_light,
+        "condensed" to R.string.font_condensed,
+        "mono" to R.string.font_mono,
+        "serif" to R.string.font_serif
     )
+
+    // Боковое меню
+    private lateinit var drawer: View
+    private lateinit var scrim: View
+    private var drawerOpen = false
+    private val drawerWidth get() = dp(280)
+
+    private val languages = listOf(
+        "system" to R.string.lang_system,
+        "en" to R.string.lang_en,
+        "ru" to R.string.lang_ru
+    )
+
+    private fun uiPrefs() = getSharedPreferences("app_ui", Context.MODE_PRIVATE)
+
+    /** Подмена локали приложения: выбранный язык хранится отдельно от настроек модуля. */
+    override fun attachBaseContext(base: Context) {
+        val lang = base.getSharedPreferences("app_ui", Context.MODE_PRIVATE)
+            .getString("lang", "system") ?: "system"
+        if (lang == "system") {
+            super.attachBaseContext(base)
+        } else {
+            val cfg = Configuration(base.resources.configuration)
+            cfg.setLocale(Locale(lang))
+            super.attachBaseContext(base.createConfigurationContext(cfg))
+        }
+    }
+
+    private fun styleLabel(id: String, fallback: String): String = when (id) {
+        "default" -> getString(R.string.style_default)
+        "dotmatrix" -> getString(R.string.style_dots)
+        "pixels" -> getString(R.string.style_pixels)
+        "segments" -> getString(R.string.style_segments)
+        "thin" -> getString(R.string.style_thin)
+        "bold" -> getString(R.string.style_bold)
+        else -> fallback
+    }
 
     private val hexOnly = InputFilter { src, _, _, _, _, _ ->
         val f = src.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
@@ -230,6 +270,24 @@ class MainActivity : Activity() {
             style = p.getString("style", "default") ?: "default"
             aod = p.getBoolean("aod", false)
         }
+        var initialColor = saved
+        // Восстановление несохранённых правок после смены языка (recreate)
+        savedInstanceState?.let { b ->
+            if (b.containsKey("s_color")) {
+                initialColor = b.getInt("s_color")
+                gradient = b.getBoolean("s_gradient")
+                color2 = b.getInt("s_color2")
+                gradDir = b.getInt("s_gradDir")
+                outline = b.getBoolean("s_outline")
+                outlineW = b.getInt("s_outlineW")
+                glow = b.getBoolean("s_glow")
+                glowR = b.getInt("s_glowR")
+                opacity = b.getInt("s_opacity")
+                font = b.getString("s_font", font)
+                style = b.getString("s_style", style)
+                aod = b.getBoolean("s_aod")
+            }
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -247,11 +305,23 @@ class MainActivity : Activity() {
             },
             LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(12) }
         )
-        header.addView(mono("Nothing clock+", 14f, TEXT))
+        header.addView(mono("Nothing clock+", 14f, TEXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        header.addView(
+            TextView(this).apply {
+                text = "☰"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(TEXT)
+                contentDescription = getString(R.string.menu_open)
+                background = rounded(Color.TRANSPARENT, 22, LINE_STRONG, 1)
+                setOnClickListener { setDrawer(true) }
+            },
+            LinearLayout.LayoutParams(dp(44), dp(44))
+        )
         root.addView(header, params())
         root.addView(
             mono(
-                if (p != null) "Модуль активен" else "Включите модуль в LSPosed",
+                if (p != null) getString(R.string.module_active) else getString(R.string.module_enable),
                 11f,
                 if (p != null) MUTED else ACCENT
             ),
@@ -259,7 +329,7 @@ class MainActivity : Activity() {
         )
         root.addView(
             TextView(this).apply {
-                text = "Цвет часов"
+                text = getString(R.string.color_title)
                 textSize = 32f
                 typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
                 setTextColor(TEXT)
@@ -274,12 +344,12 @@ class MainActivity : Activity() {
             background = rounded(CARD, 28, LINE, 1)
             setPadding(dp(20), dp(20), dp(20), dp(20))
         }
-        card.addView(mono("Предпросмотр", 10f, MUTED))
+        card.addView(mono(getString(R.string.preview), 10f, MUTED))
         card.addView(clock, params(16, dp(120)))
         root.addView(card, params(24))
 
         // HEX
-        root.addView(mono("HEX", 10f, MUTED), params(28))
+        root.addView(mono(getString(R.string.hex), 10f, MUTED), params(28))
         val hexRow = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(CARD, 16, LINE, 1)
@@ -320,10 +390,10 @@ class MainActivity : Activity() {
         root.addView(hexRow, params(8))
 
         // Ползунки R, G, B
-        root.addView(mono("RGB", 10f, MUTED), params(24))
+        root.addView(mono(getString(R.string.rgb), 10f, MUTED), params(24))
         val labels = arrayOf("R", "G", "B")
         val tints = intArrayOf(0xFFFF5252.toInt(), 0xFF4CE08A.toInt(), 0xFF5B9BFF.toInt())
-        val init = intArrayOf(Color.red(saved), Color.green(saved), Color.blue(saved))
+        val init = intArrayOf(Color.red(initialColor), Color.green(initialColor), Color.blue(initialColor))
 
         for (i in 0..2) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -349,7 +419,7 @@ class MainActivity : Activity() {
         }
 
         // Палитра
-        root.addView(mono("Палитра", 10f, MUTED), params(24))
+        root.addView(mono(getString(R.string.palette), 10f, MUTED), params(24))
         val swatches = LinearLayout(this)
         presets.forEach { c ->
             swatches.addView(
@@ -369,8 +439,9 @@ class MainActivity : Activity() {
         )
 
         // ---------- Стиль часов ----------
-        root.addView(mono("Стиль часов", 10f, MUTED), params(32))
-        val styleOptions = listOf("default" to "Стандарт") + ClockStyles.all.map { it.id to it.title }
+        root.addView(mono(getString(R.string.clock_style), 10f, MUTED), params(32))
+        val styleOptions = (listOf("default" to "") + ClockStyles.all.map { it.id to it.title })
+            .map { (id, title) -> id to styleLabel(id, title) }
         val styleRow = LinearLayout(this)
         val styleChips = styleOptions.map { (_, label) ->
             chip(label).also { styleRow.addView(it, chipParams()) }
@@ -394,19 +465,19 @@ class MainActivity : Activity() {
             params(8)
         )
         root.addView(
-            toggle("Свой стиль на AOD", aod) { aod = it },
+            toggle(getString(R.string.aod_toggle), aod) { aod = it },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12) }
         )
 
         // ---------- Эффекты ----------
-        root.addView(mono("Эффекты", 10f, MUTED), params(32))
+        root.addView(mono(getString(R.string.effects), 10f, MUTED), params(32))
 
         // Градиент: второй цвет и направление
         val gradBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = vis(gradient)
         }
-        gradBox.addView(mono("Второй цвет", 10f, MUTED), params(4))
+        gradBox.addView(mono(getString(R.string.second_color), 10f, MUTED), params(4))
         val swatches2 = LinearLayout(this)
         presets.forEach { c ->
             swatches2.addView(
@@ -427,7 +498,7 @@ class MainActivity : Activity() {
             },
             params(8)
         )
-        gradBox.addView(mono("Направление", 10f, MUTED), params(16))
+        gradBox.addView(mono(getString(R.string.direction), 10f, MUTED), params(16))
         val dirRow = LinearLayout(this)
         val dirChips = listOf("→", "↓", "↘").mapIndexed { index, label ->
             chip(label).also { dirRow.addView(it, chipParams()) }
@@ -444,7 +515,7 @@ class MainActivity : Activity() {
         gradBox.addView(dirRow, params(8))
 
         root.addView(
-            toggle("Градиент", gradient) {
+            toggle(getString(R.string.gradient), gradient) {
                 gradient = it
                 gradBox.visibility = vis(it)
                 refresh()
@@ -454,13 +525,13 @@ class MainActivity : Activity() {
         root.addView(gradBox, params())
 
         // Контур
-        val outlineBox = seekRow("Толщина", 1, 8, outlineW) {
+        val outlineBox = seekRow(getString(R.string.outline_width), 1, 8, outlineW) {
             outlineW = it
             refresh()
         }
         outlineBox.visibility = vis(outline)
         root.addView(
-            toggle("Контур (пустые цифры)", outline) {
+            toggle(getString(R.string.outline), outline) {
                 outline = it
                 outlineBox.visibility = vis(it)
                 refresh()
@@ -470,13 +541,13 @@ class MainActivity : Activity() {
         root.addView(outlineBox, params(4))
 
         // Свечение
-        val glowBox = seekRow("Радиус", 2, 40, glowR) {
+        val glowBox = seekRow(getString(R.string.glow_radius), 2, 40, glowR) {
             glowR = it
             refresh()
         }
         glowBox.visibility = vis(glow)
         root.addView(
-            toggle("Свечение", glow) {
+            toggle(getString(R.string.glow), glow) {
                 glow = it
                 glowBox.visibility = vis(it)
                 refresh()
@@ -487,7 +558,7 @@ class MainActivity : Activity() {
 
         // Прозрачность
         root.addView(
-            seekRow("Прозрачн.", 10, 100, opacity) {
+            seekRow(getString(R.string.opacity), 10, 100, opacity) {
                 opacity = it
                 refresh()
             },
@@ -495,10 +566,10 @@ class MainActivity : Activity() {
         )
 
         // Шрифт
-        root.addView(mono("Шрифт (только для стандартных часов)", 10f, MUTED), params(20))
+        root.addView(mono(getString(R.string.font_title), 10f, MUTED), params(20))
         val fontRow = LinearLayout(this)
         val fontChips = fonts.map { (_, label) ->
-            chip(label).also { fontRow.addView(it, chipParams()) }
+            chip(getString(label)).also { fontRow.addView(it, chipParams()) }
         }
         fun styleFonts() = fontChips.forEachIndexed { i, tv -> styleChip(tv, fonts[i].first == font) }
         fontChips.forEachIndexed { i, tv ->
@@ -517,19 +588,173 @@ class MainActivity : Activity() {
         )
 
         // Кнопки
-        root.addView(pill("Применить", filled = true) { save(true) }, params(32, dp(56)))
-        root.addView(pill("Сбросить", filled = false) { resetAll() }, params(10, dp(56)))
+        root.addView(pill(getString(R.string.apply), filled = true) { save(true) }, params(32, dp(56)))
+        root.addView(pill(getString(R.string.reset), filled = false) { resetAll() }, params(10, dp(56)))
         root.addView(
-            pill("Перезапустить SystemUI (root)", filled = false, muted = true) { restartSystemUi() },
+            pill(getString(R.string.restart_systemui), filled = false, muted = true) { restartSystemUi() },
             params(10, dp(56))
         )
 
-        setContentView(ScrollView(this).apply {
+        val content = ScrollView(this).apply {
             setBackgroundColor(BG)
             isVerticalScrollBarEnabled = false
             addView(root)
+        }
+        scrim = View(this).apply {
+            setBackgroundColor(0x99000000.toInt())
+            alpha = 0f
+            visibility = View.GONE
+            setOnClickListener { setDrawer(false) }
+        }
+        drawer = buildDrawer()
+        setContentView(FrameLayout(this).apply {
+            setBackgroundColor(BG)
+            addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(scrim, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(drawer, FrameLayout.LayoutParams(drawerWidth, MATCH_PARENT))
         })
-        setColor(saved)
+        drawer.translationX = -drawerWidth.toFloat()
+        setColor(initialColor)
+    }
+
+    // ---------- Боковое меню ----------
+
+    private fun setDrawer(open: Boolean) {
+        drawerOpen = open
+        if (open) {
+            scrim.visibility = View.VISIBLE
+            scrim.animate().alpha(1f).setDuration(200).start()
+            drawer.animate().translationX(0f).setDuration(220).start()
+        } else {
+            scrim.animate().alpha(0f).setDuration(200).withEndAction { scrim.visibility = View.GONE }.start()
+            drawer.animate().translationX(-drawerWidth.toFloat()).setDuration(220).start()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (drawerOpen) setDrawer(false) else super.onBackPressed()
+    }
+
+    /** Строка меню: подпись слева, необязательная надпись справа. */
+    private fun menuItem(label: String, trailing: String? = null, trailingColor: Int = MUTED, onClick: () -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(16), 0)
+            background = RippleDrawable(
+                ColorStateList.valueOf(0x33808080),
+                rounded(Color.TRANSPARENT, 16, LINE, 1),
+                null
+            )
+            setOnClickListener { onClick() }
+        }
+        row.addView(mono(label, 13f, TEXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        if (trailing != null) row.addView(mono(trailing, 10f, trailingColor))
+        return row
+    }
+
+    private fun buildDrawer(): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(56), dp(20), dp(24))
+        }
+        box.addView(mono(getString(R.string.menu), 10f, MUTED))
+
+        val itemH = dp(52)
+
+        // Язык (раскрывающийся список)
+        val currentLang = uiPrefs().getString("lang", "system") ?: "system"
+        val langBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val langChips = languages.map { (_, res) ->
+            chip(getString(res)).also {
+                langBox.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+            }
+        }
+        langChips.forEachIndexed { i, tv ->
+            styleChip(tv, languages[i].first == currentLang)
+            tv.setOnClickListener {
+                val code = languages[i].first
+                if (code != currentLang) {
+                    uiPrefs().edit().putString("lang", code).apply()
+                    recreate()
+                } else {
+                    setDrawer(false)
+                }
+            }
+        }
+        val langLabel = languages.first { it.first == currentLang }.second
+        box.addView(
+            menuItem(getString(R.string.menu_language), getString(langLabel)) {
+                langBox.visibility = if (langBox.visibility == View.GONE) View.VISIBLE else View.GONE
+            },
+            params(16, itemH)
+        )
+        box.addView(langBox, params())
+
+        // Настройки (раскрывающийся список)
+        val settingsBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        settingsBox.addView(
+            pill(getString(R.string.restart_systemui), filled = false, muted = true) {
+                setDrawer(false)
+                restartSystemUi()
+            },
+            params(8, dp(48))
+        )
+        settingsBox.addView(
+            pill(getString(R.string.reset), filled = false) {
+                setDrawer(false)
+                resetAll()
+            },
+            params(8, dp(48))
+        )
+        box.addView(
+            menuItem(getString(R.string.menu_settings)) {
+                settingsBox.visibility = if (settingsBox.visibility == View.GONE) View.VISIBLE else View.GONE
+            },
+            params(10, itemH)
+        )
+        box.addView(settingsBox, params())
+
+        // В скором времени
+        box.addView(
+            menuItem(getString(R.string.menu_coming_soon), getString(R.string.badge_soon), ACCENT) {
+                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(R.string.coming_soon_title)
+                    .setMessage(R.string.coming_soon_text)
+                    .setPositiveButton(R.string.ok, null)
+                    .show()
+            },
+            params(10, itemH)
+        )
+
+        return ScrollView(this).apply {
+            setBackgroundColor(CARD)
+            isVerticalScrollBarEnabled = false
+            isClickable = true // не пропускать касания к содержимому под меню
+            addView(box)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("s_color", current())
+        outState.putBoolean("s_gradient", gradient)
+        outState.putInt("s_color2", color2)
+        outState.putInt("s_gradDir", gradDir)
+        outState.putBoolean("s_outline", outline)
+        outState.putInt("s_outlineW", outlineW)
+        outState.putBoolean("s_glow", glow)
+        outState.putInt("s_glowR", glowR)
+        outState.putInt("s_opacity", opacity)
+        outState.putString("s_font", font)
+        outState.putString("s_style", style)
+        outState.putBoolean("s_aod", aod)
     }
 
     private fun current() = Color.rgb(bars[0]!!.progress, bars[1]!!.progress, bars[2]!!.progress)
@@ -572,7 +797,7 @@ class MainActivity : Activity() {
     private fun save(enabled: Boolean) {
         val p = prefs()
         if (p == null) {
-            toast("Включите модуль в LSPosed и перезапустите приложение")
+            toast(getString(R.string.toast_enable_module))
             return
         }
         p.edit()
@@ -590,7 +815,7 @@ class MainActivity : Activity() {
             .putString("style", style)
             .putBoolean("aod", aod)
             .apply()
-        toast(if (enabled) "Сохранено. Перезапустите SystemUI или заблокируйте экран" else "Сброшено")
+        toast(getString(if (enabled) R.string.toast_saved else R.string.toast_reset))
     }
 
     /** Сбрасывает цвет и все эффекты, выключает модуль и перерисовывает экран с настройками по умолчанию. */
@@ -615,7 +840,7 @@ class MainActivity : Activity() {
         try {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "killall com.android.systemui"))
         } catch (e: Exception) {
-            toast("Нет root-доступа: ${e.message}")
+            toast(getString(R.string.toast_no_root, e.message ?: ""))
         }
     }
 
