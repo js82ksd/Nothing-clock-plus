@@ -31,97 +31,32 @@ private val TEXT = 0xFFFFFFFF.toInt()
 private val MUTED = 0xFF8C8C8C.toInt()
 private val ACCENT = 0xFFD71921.toInt()
  
-/** Точечные (dot-matrix) часы 12:34 для предпросмотра цвета и эффектов (шрифт здесь не показывается). */
-private class DotClockView(ctx: Context) : View(ctx) {
+/** Предпросмотр: рисует выбранный стиль (по умолчанию точечный) тем же кодом, что и хук в SystemUI. */
+private class StylePreviewView(ctx: Context) : View(ctx) {
  
-    private var c1 = Color.WHITE
-    private var c2 = Color.WHITE
-    private var useGradient = false
-    private var dir = 2
-    private var useOutline = false
-    private var useGlow = false
-    private var opacity = 100
- 
-    private val on = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1A1A1A.toInt() }
-    private val time = "12:34"
+    private var style: ClockStyle = ClockStyles.all.first()
+    private var look: Look? = null
  
     init {
         // Свечение (shadow layer) надёжно рисуется только в программном слое
         setLayerType(LAYER_TYPE_SOFTWARE, null)
     }
  
-    private val glyphs = mapOf(
-        '0' to arrayOf("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
-        '1' to arrayOf("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
-        '2' to arrayOf("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
-        '3' to arrayOf("11110", "00001", "00001", "01110", "00001", "00001", "11110"),
-        '4' to arrayOf("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
-        '5' to arrayOf("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
-        '6' to arrayOf("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
-        '7' to arrayOf("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
-        '8' to arrayOf("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
-        '9' to arrayOf("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
-        ':' to arrayOf("0", "0", "1", "0", "1", "0", "0")
-    )
- 
-    fun applyLook(
-        color: Int, color2: Int, gradient: Boolean, gradDir: Int,
-        outline: Boolean, glow: Boolean, opacityPercent: Int
-    ) {
-        c1 = color
-        c2 = color2
-        useGradient = gradient
-        dir = gradDir
-        useOutline = outline
-        useGlow = glow
-        opacity = opacityPercent
+    fun update(chosen: ClockStyle?, newLook: Look) {
+        style = chosen ?: ClockStyles.all.first()
+        look = newLook
         invalidate()
     }
  
     override fun onDraw(canvas: Canvas) {
-        val cols = time.sumOf { (glyphs[it]?.get(0)?.length ?: 0) + 1 } - 1
-        val rows = 7
-        val cell = minOf(width / cols.toFloat(), height / rows.toFloat())
-        val ox = (width - cell * cols) / 2f
-        val oy = (height - cell * rows) / 2f
- 
-        on.color = c1
-        on.alpha = 255 * opacity / 100
-        on.shader = if (useGradient) {
-            val x1 = if (dir == 1) ox else ox + cell * cols
-            val y1 = if (dir == 0) oy else oy + cell * rows
-            LinearGradient(ox, oy, x1, y1, c1, c2, Shader.TileMode.CLAMP)
-        } else {
-            null
-        }
-        on.style = if (useOutline) Paint.Style.STROKE else Paint.Style.FILL
-        on.strokeWidth = cell * 0.12f
-        if (useGlow) on.setShadowLayer(cell * 0.9f, 0f, 0f, c1) else on.clearShadowLayer()
- 
-        var x = 0
-        for (ch in time) {
-            val g = glyphs[ch] ?: continue
-            val gw = g[0].length
-            for (r in 0 until rows) {
-                for (c in 0 until gw) {
-                    val paint = if (g[r][c] == '1') on else off
-                    canvas.drawCircle(
-                        ox + (x + c + 0.5f) * cell,
-                        oy + (r + 0.5f) * cell,
-                        cell * 0.36f,
-                        paint
-                    )
-                }
-            }
-            x += gw + 1
-        }
+        val l = look ?: return
+        style.draw(canvas, width, height, "12", "34", l)
     }
 }
  
 class MainActivity : Activity() {
  
-    private lateinit var clock: DotClockView
+    private lateinit var clock: StylePreviewView
     private lateinit var hexInput: EditText
     private val bars = arrayOfNulls<SeekBar>(3)
     private val values = arrayOfNulls<TextView>(3)
@@ -137,6 +72,7 @@ class MainActivity : Activity() {
     private var glowR = 12
     private var opacity = 100
     private var font = "default"
+    private var style = "default"
  
     private val presets = intArrayOf(
         Color.WHITE,
@@ -290,6 +226,7 @@ class MainActivity : Activity() {
             glowR = p.getInt("glowR", 12).coerceIn(2, 40)
             opacity = p.getInt("opacity", 100).coerceIn(10, 100)
             font = p.getString("font", "default") ?: "default"
+            style = p.getString("style", "default") ?: "default"
         }
  
         val root = LinearLayout(this).apply {
@@ -329,7 +266,7 @@ class MainActivity : Activity() {
         )
  
         // Предпросмотр
-        clock = DotClockView(this)
+        clock = StylePreviewView(this)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(CARD, 28, LINE, 1)
@@ -429,6 +366,32 @@ class MainActivity : Activity() {
             params(10)
         )
  
+        // ---------- Стиль часов ----------
+        root.addView(mono("Стиль часов", 10f, MUTED), params(32))
+        val styleOptions = listOf("default" to "Стандарт") + ClockStyles.all.map { it.id to it.title }
+        val styleRow = LinearLayout(this)
+        val styleChips = styleOptions.map { (_, label) ->
+            chip(label).also { styleRow.addView(it, chipParams()) }
+        }
+        fun restyleStyleChips() = styleChips.forEachIndexed { i, tv ->
+            styleChip(tv, styleOptions[i].first == style)
+        }
+        styleChips.forEachIndexed { i, tv ->
+            tv.setOnClickListener {
+                style = styleOptions[i].first
+                restyleStyleChips()
+                refresh()
+            }
+        }
+        restyleStyleChips()
+        root.addView(
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(styleRow)
+            },
+            params(8)
+        )
+ 
         // ---------- Эффекты ----------
         root.addView(mono("Эффекты", 10f, MUTED), params(32))
  
@@ -526,7 +489,7 @@ class MainActivity : Activity() {
         )
  
         // Шрифт
-        root.addView(mono("Шрифт (в предпросмотре не виден)", 10f, MUTED), params(20))
+        root.addView(mono("Шрифт (только для стандартных часов)", 10f, MUTED), params(20))
         val fontRow = LinearLayout(this)
         val fontChips = fonts.map { (_, label) ->
             chip(label).also { fontRow.addView(it, chipParams()) }
@@ -590,8 +553,13 @@ class MainActivity : Activity() {
         refresh()
     }
  
+    private fun look(): Look {
+        val d = resources.displayMetrics.density
+        return Look(current(), color2, gradient, gradDir, outline, outlineW * d, glow, glowR * d, opacity)
+    }
+ 
     private fun refresh() {
-        clock.applyLook(current(), color2, gradient, gradDir, outline, glow, opacity)
+        clock.update(ClockStyles.byId(style), look())
         for (i in 0..2) values[i]?.text = bars[i]!!.progress.toString()
     }
  
@@ -613,6 +581,7 @@ class MainActivity : Activity() {
             .putInt("glowR", glowR)
             .putInt("opacity", opacity)
             .putString("font", font)
+            .putString("style", style)
             .apply()
         toast(if (enabled) "Сохранено. Перезапустите SystemUI или заблокируйте экран" else "Сброшено")
     }
@@ -628,6 +597,7 @@ class MainActivity : Activity() {
         glowR = 12
         opacity = 100
         font = "default"
+        style = "default"
         setColor(Color.WHITE)
         save(false)
         recreate()
