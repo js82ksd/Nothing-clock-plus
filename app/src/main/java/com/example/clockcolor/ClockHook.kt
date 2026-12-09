@@ -1,5 +1,6 @@
 package com.example.clockcolor
  
+import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -7,6 +8,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.text.format.DateFormat
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -17,6 +19,7 @@ import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 import java.lang.reflect.Modifier
+import java.util.Calendar
 import java.util.WeakHashMap
  
 /** Все настройки модуля, читаются из XSharedPreferences. */
@@ -30,7 +33,8 @@ private class Cfg(
     val glow: Boolean = false,
     val glowR: Int = 12,         // dp
     val opacity: Int = 100,      // 5..100
-    val font: String = "default"
+    val font: String = "default",
+    val style: String = "default" // "default" = штатные часы, иначе id своего стиля
 )
  
 /** Исходные параметры Paint, чтобы вернуть их при отключении эффектов. */
@@ -71,6 +75,8 @@ class ClockHook : IXposedHookLoadPackage {
     private var settingOwn = false
     private var gradKey = ""
     private var gradShader: Shader? = null
+    private var styleFailures = 0
+    private val drawClockClasses = HashSet<String>()
  
     private fun log(s: String) = XposedBridge.log("ClockColor: $s")
  
@@ -92,7 +98,8 @@ class ClockHook : IXposedHookLoadPackage {
                     glow = prefs.getBoolean("glow", false),
                     glowR = prefs.getInt("glowR", 12).coerceIn(1, 60),
                     opacity = prefs.getInt("opacity", 100).coerceIn(5, 100),
-                    font = prefs.getString("font", "default") ?: "default"
+                    font = prefs.getString("font", "default") ?: "default",
+                    style = prefs.getString("style", "default") ?: "default"
                 )
                 cached = c
             } else {
@@ -311,6 +318,65 @@ class ClockHook : IXposedHookLoadPackage {
         }
     }
  
+    // Есть ли у класса view метод drawClock(Canvas): тогда onDraw не трогаем, свой стиль рисуем в drawClock
+    private fun hasDrawClockCanvas(v: View): Boolean {
+        var k: Class<*>? = v.javaClass
+        while (k != null && k != Any::class.java) {
+            if (drawClockClasses.contains(k.name)) return true
+            k = k.superclass
+        }
+        return false
+    }
+ 
+    // Режим "всегда включённый экран": там оставляем штатную отрисовку
+    private fun isDozing(v: View): Boolean = try {
+        XposedHelpers.getBooleanField(v, "curDozeState")
+    } catch (t: Throwable) {
+        false
+    }
+ 
+    // Свой стиль часов: рисуем сами на Canvas и пропускаем оригинальный метод.
+    // При любой ошибке откатываемся на штатные часы, после трёх ошибок отключаемся до перезапуска SystemUI.
+    private val styleHook = object : XC_MethodHook() {
+        override fun beforeHookedMethod(p: MethodHookParam) {
+            val v = p.thisObject as? View ?: return
+            if (v is TextView || styleFailures >= 3) return
+            if (!v.javaClass.name.contains("ClockView", ignoreCase = true)) return
+            if (color() == 0) return
+            val g = cfg
+            val style = ClockStyles.byId(g.style) ?: return
+            if (p.method.name == "onDraw" && hasDrawClockCanvas(v)) return
+            val canvas = p.args.firstOrNull { it is Canvas } as? Canvas ?: return
+            if (v.width <= 0 || v.height <= 0 || isDozing(v)) return
+            try {
+                val d = v.resources.displayMetrics.density
+                val look = Look(
+                    color = g.color,
+                    color2 = g.color2,
+                    gradient = g.gradient,
+                    gradDir = g.gradDir,
+                    outline = g.outline,
+                    outlineWidthPx = g.outlineW * d,
+                    glow = g.glow,
+                    glowRadiusPx = g.glowR * d,
+                    opacity = g.opacity
+                )
+                val (hh, mm) = ClockStyles.timeParts(Calendar.getInstance(), DateFormat.is24HourFormat(v.context))
+                canvas.save()
+                try {
+                    style.draw(canvas, v.width, v.height, hh, mm, look)
+                } finally {
+                    canvas.restore()
+                }
+                p.result = null
+                if (logOnce.add("S:${v.javaClass.name}")) log("custom style ${style.id} drawn in ${v.javaClass.name}")
+            } catch (t: Throwable) {
+                styleFailures++
+                log("custom style failed ($styleFailures): $t")
+            }
+        }
+    }
+ 
     // Вокруг drawClock/onDraw: красим Paint и помечаем их как "активные"
     private val drawHook = object : XC_MethodHook() {
         override fun beforeHookedMethod(p: MethodHookParam) {
@@ -374,6 +440,10 @@ class ClockHook : IXposedHookLoadPackage {
                     if (Modifier.isAbstract(m.modifiers)) continue
                     when (m.name) {
                         "onDraw", "drawClock", "dispatchDraw" -> runCatching {
+                            if (m.name == "drawClock" && m.parameterTypes.any { it == Canvas::class.java }) {
+                                drawClockClasses.add(cls.name)
+                            }
+                            if (m.name != "dispatchDraw") XposedBridge.hookMethod(m, styleHook)
                             XposedBridge.hookMethod(m, drawHook)
                             log("hooked ${cls.simpleName}.${m.name}")
                         }
