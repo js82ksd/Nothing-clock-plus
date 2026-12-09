@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Главный экран -->
+    <string name="module_active">Модуль активен</string>
+    <string name="module_enable">Включите модуль в LSPosed</string>
+    <string name="color_title">Цвет часов</string>
+    <string name="preview">Предпросмотр</string>
+    <string name="hex">HEX</string>
+    <string name="rgb">RGB</string>
+    <string name="palette">Палитра</string>
+    <string name="clock_style">Стиль часов</string>
+    <string name="aod_toggle">Свой стиль на AOD</string>
+    <string name="effects">Эффекты</string>
+    <string name="second_color">Второй цвет</string>
+    <string name="direction">Направление</string>
+    <string name="gradient">Градиент</string>
+    <string name="outline">Контур (пустые цифры)</string>
+    <string name="outline_width">Толщина</string>
+    <string name="glow">Свечение</string>
+    <string name="glow_radius">Радиус</string>
+    <string name="opacity">Прозрачн.</string>
+    <string name="font_title">Шрифт (только для стандартных часов)</string>
+
+    <!-- Стили часов -->
+    <string name="style_default">Стандарт</string>
+    <string name="style_dots">Точки</string>
+    <string name="style_pixels">Пиксели</string>
+    <string name="style_segments">Сегменты</string>
+    <string name="style_thin">Тонкий</string>
+    <string name="style_bold">Жирный</string>
+
+    <!-- Шрифты -->
+    <string name="font_default">Стандарт</string>
+    <string name="font_thin">Тонкий</string>
+    <string name="font_light">Лёгкий</string>
+    <string name="font_condensed">Узкий</string>
+    <string name="font_mono">Моно</string>
+    <string name="font_serif">Serif</string>
+
+    <!-- Кнопки -->
+    <string name="apply">Применить</string>
+    <string name="reset">Сбросить</string>
+    <string name="restart_systemui">Перезапустить SystemUI (root)</string>
+
+    <!-- Сообщения -->
+    <string name="toast_enable_module">Включите модуль в LSPosed и перезапустите приложение</string>
+    <string name="toast_saved">Сохранено. Перезапустите SystemUI или заблокируйте экран</string>
+    <string name="toast_reset">Сброшено</string>
+    <string name="toast_no_root">Нет root-доступа: %s</string>
+
+    <!-- Боковое меню -->
+    <string name="menu">Меню</string>
+    <string name="menu_open">Открыть меню</string>
+    <string name="menu_language">Язык</string>
+    <string name="menu_settings">Настройки</string>
+    <string name="menu_coming_soon">Новые функции</string>
+    <string name="badge_soon">Скоро</string>
+    <string name="lang_system">Системный</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ru">Русский</string>
+    <string name="coming_soon_title">В скором времени</string>
+    <string name="coming_soon_text">Новые функции уже на подходе. Следите за обновлениями!</string>
+    <string name="ok">ОК</string>
+</resources>
