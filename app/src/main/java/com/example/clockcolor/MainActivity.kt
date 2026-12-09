@@ -1,5 +1,5 @@
 package com.example.clockcolor
- 
+
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
@@ -21,7 +21,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
- 
+
 // Палитра в стиле Nothing: чёрный, монохром, красный акцент
 private val BG = 0xFF000000.toInt()
 private val CARD = 0xFF0E0E0E.toInt()
@@ -30,38 +30,38 @@ private val LINE_STRONG = 0xFF4A4A4A.toInt()
 private val TEXT = 0xFFFFFFFF.toInt()
 private val MUTED = 0xFF8C8C8C.toInt()
 private val ACCENT = 0xFFD71921.toInt()
- 
+
 /** Предпросмотр: рисует выбранный стиль (по умолчанию точечный) тем же кодом, что и хук в SystemUI. */
 private class StylePreviewView(ctx: Context) : View(ctx) {
- 
+
     private var style: ClockStyle = ClockStyles.all.first()
     private var look: Look? = null
- 
+
     init {
         // Свечение (shadow layer) надёжно рисуется только в программном слое
         setLayerType(LAYER_TYPE_SOFTWARE, null)
     }
- 
+
     fun update(chosen: ClockStyle?, newLook: Look) {
         style = chosen ?: ClockStyles.all.first()
         look = newLook
         invalidate()
     }
- 
+
     override fun onDraw(canvas: Canvas) {
         val l = look ?: return
         style.draw(canvas, width, height, "12", "34", l)
     }
 }
- 
+
 class MainActivity : Activity() {
- 
+
     private lateinit var clock: StylePreviewView
     private lateinit var hexInput: EditText
     private val bars = arrayOfNulls<SeekBar>(3)
     private val values = arrayOfNulls<TextView>(3)
     private var syncing = false
- 
+
     // Эффекты
     private var gradient = false
     private var color2 = 0xFF0A84FF.toInt()
@@ -74,7 +74,7 @@ class MainActivity : Activity() {
     private var font = "default"
     private var style = "default"
     private var aod = false
- 
+
     private val presets = intArrayOf(
         Color.WHITE,
         0xFFD71921.toInt(),
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         0xFF0A84FF.toInt(),
         0xFFBF5AF2.toInt()
     )
- 
+
     private val fonts = listOf(
         "default" to "Стандарт",
         "thin" to "Тонкий",
@@ -94,30 +94,30 @@ class MainActivity : Activity() {
         "mono" to "Моно",
         "serif" to "Serif"
     )
- 
+
     private val hexOnly = InputFilter { src, _, _, _, _, _ ->
         val f = src.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
         if (f.length == src.length) null else f
     }
- 
+
     @Suppress("DEPRECATION")
     private fun prefs() = try {
         getSharedPreferences(BuildConfigLike.PREFS, Context.MODE_WORLD_READABLE)
     } catch (e: SecurityException) {
         null // модуль не активирован в LSPosed
     }
- 
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
- 
+
     private fun vis(b: Boolean) = if (b) View.VISIBLE else View.GONE
- 
+
     private fun rounded(fill: Int, radiusDp: Int, stroke: Int = 0, strokeDp: Int = 0) =
         GradientDrawable().apply {
             setColor(fill)
             cornerRadius = dp(radiusDp).toFloat()
             if (strokeDp > 0) setStroke(dp(strokeDp), stroke)
         }
- 
+
     private fun mono(label: String, size: Float, color: Int) = TextView(this).apply {
         text = label
         textSize = size
@@ -126,13 +126,13 @@ class MainActivity : Activity() {
         letterSpacing = 0.12f
         isAllCaps = true
     }
- 
+
     private fun params(top: Int = 0, height: Int = WRAP_CONTENT) =
         LinearLayout.LayoutParams(MATCH_PARENT, height).apply { topMargin = dp(top) }
- 
+
     private fun chipParams() =
         LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { rightMargin = dp(8) }
- 
+
     private fun chip(label: String) = TextView(this).apply {
         text = label
         textSize = 12f
@@ -140,12 +140,12 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER
         setPadding(dp(14), dp(8), dp(14), dp(8))
     }
- 
+
     private fun styleChip(tv: TextView, selected: Boolean) {
         tv.setTextColor(if (selected) BG else TEXT)
         tv.background = rounded(if (selected) TEXT else Color.TRANSPARENT, 18, LINE_STRONG, 1)
     }
- 
+
     /** Чип-переключатель: включено / выключено. */
     private fun toggle(label: String, initial: Boolean, onChange: (Boolean) -> Unit): TextView {
         var state = initial
@@ -158,7 +158,7 @@ class MainActivity : Activity() {
         }
         return tv
     }
- 
+
     /** Ряд с ползунком: подпись, ползунок, значение. */
     private fun seekRow(label: String, lo: Int, hi: Int, init: Int, onChange: (Int) -> Unit): LinearLayout {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -176,7 +176,7 @@ class MainActivity : Activity() {
                     valueView.text = v.toString()
                     onChange(v)
                 }
- 
+
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
@@ -185,7 +185,7 @@ class MainActivity : Activity() {
         row.addView(valueView, LinearLayout.LayoutParams(dp(36), WRAP_CONTENT))
         return row
     }
- 
+
     private fun pill(
         label: String,
         filled: Boolean,
@@ -208,13 +208,13 @@ class MainActivity : Activity() {
         background = RippleDrawable(ColorStateList.valueOf(0x33808080), base, null)
         setOnClickListener { onClick() }
     }
- 
+
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = BG
         window.navigationBarColor = BG
- 
+
         val p = prefs()
         val saved = p?.getInt("color", Color.WHITE) ?: Color.WHITE
         if (p != null) {
@@ -230,12 +230,12 @@ class MainActivity : Activity() {
             style = p.getString("style", "default") ?: "default"
             aod = p.getBoolean("aod", false)
         }
- 
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(56), dp(24), dp(32))
         }
- 
+
         // Шапка
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(
@@ -266,7 +266,7 @@ class MainActivity : Activity() {
             },
             params(28)
         )
- 
+
         // Предпросмотр
         clock = StylePreviewView(this)
         val card = LinearLayout(this).apply {
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
         card.addView(mono("Предпросмотр", 10f, MUTED))
         card.addView(clock, params(16, dp(120)))
         root.addView(card, params(24))
- 
+
         // HEX
         root.addView(mono("HEX", 10f, MUTED), params(28))
         val hexRow = LinearLayout(this).apply {
@@ -318,13 +318,13 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(52), 1f).apply { leftMargin = dp(8) }
         )
         root.addView(hexRow, params(8))
- 
+
         // Ползунки R, G, B
         root.addView(mono("RGB", 10f, MUTED), params(24))
         val labels = arrayOf("R", "G", "B")
         val tints = intArrayOf(0xFFFF5252.toInt(), 0xFF4CE08A.toInt(), 0xFF5B9BFF.toInt())
         val init = intArrayOf(Color.red(saved), Color.green(saved), Color.blue(saved))
- 
+
         for (i in 0..2) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             row.addView(mono(labels[i], 13f, TEXT), LinearLayout.LayoutParams(dp(20), WRAP_CONTENT))
@@ -347,7 +347,7 @@ class MainActivity : Activity() {
             row.addView(v, LinearLayout.LayoutParams(dp(36), WRAP_CONTENT))
             root.addView(row, params(4))
         }
- 
+
         // Палитра
         root.addView(mono("Палитра", 10f, MUTED), params(24))
         val swatches = LinearLayout(this)
@@ -367,7 +367,7 @@ class MainActivity : Activity() {
             },
             params(10)
         )
- 
+
         // ---------- Стиль часов ----------
         root.addView(mono("Стиль часов", 10f, MUTED), params(32))
         val styleOptions = listOf("default" to "Стандарт") + ClockStyles.all.map { it.id to it.title }
@@ -397,10 +397,10 @@ class MainActivity : Activity() {
             toggle("Свой стиль на AOD", aod) { aod = it },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12) }
         )
- 
+
         // ---------- Эффекты ----------
         root.addView(mono("Эффекты", 10f, MUTED), params(32))
- 
+
         // Градиент: второй цвет и направление
         val gradBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -442,7 +442,7 @@ class MainActivity : Activity() {
         }
         styleDirs()
         gradBox.addView(dirRow, params(8))
- 
+
         root.addView(
             toggle("Градиент", gradient) {
                 gradient = it
@@ -452,7 +452,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12) }
         )
         root.addView(gradBox, params())
- 
+
         // Контур
         val outlineBox = seekRow("Толщина", 1, 8, outlineW) {
             outlineW = it
@@ -468,7 +468,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(16) }
         )
         root.addView(outlineBox, params(4))
- 
+
         // Свечение
         val glowBox = seekRow("Радиус", 2, 40, glowR) {
             glowR = it
@@ -484,7 +484,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(16) }
         )
         root.addView(glowBox, params(4))
- 
+
         // Прозрачность
         root.addView(
             seekRow("Прозрачн.", 10, 100, opacity) {
@@ -493,7 +493,7 @@ class MainActivity : Activity() {
             },
             params(16)
         )
- 
+
         // Шрифт
         root.addView(mono("Шрифт (только для стандартных часов)", 10f, MUTED), params(20))
         val fontRow = LinearLayout(this)
@@ -515,7 +515,7 @@ class MainActivity : Activity() {
             },
             params(8)
         )
- 
+
         // Кнопки
         root.addView(pill("Применить", filled = true) { save(true) }, params(32, dp(56)))
         root.addView(pill("Сбросить", filled = false) { resetAll() }, params(10, dp(56)))
@@ -523,7 +523,7 @@ class MainActivity : Activity() {
             pill("Перезапустить SystemUI (root)", filled = false, muted = true) { restartSystemUi() },
             params(10, dp(56))
         )
- 
+
         setContentView(ScrollView(this).apply {
             setBackgroundColor(BG)
             isVerticalScrollBarEnabled = false
@@ -531,11 +531,11 @@ class MainActivity : Activity() {
         })
         setColor(saved)
     }
- 
+
     private fun current() = Color.rgb(bars[0]!!.progress, bars[1]!!.progress, bars[2]!!.progress)
- 
+
     private fun hex(c: Int) = String.format("%06X", c and 0xFFFFFF)
- 
+
     /** Задать цвет программно: обновляет ползунки, HEX и предпросмотр. */
     private fun setColor(c: Int, fromHex: Boolean = false) {
         syncing = true
@@ -549,7 +549,7 @@ class MainActivity : Activity() {
         syncing = false
         refresh()
     }
- 
+
     private fun onSlider() {
         if (syncing) return
         syncing = true
@@ -558,17 +558,17 @@ class MainActivity : Activity() {
         syncing = false
         refresh()
     }
- 
+
     private fun look(): Look {
         val d = resources.displayMetrics.density
         return Look(current(), color2, gradient, gradDir, outline, outlineW * d, glow, glowR * d, opacity)
     }
- 
+
     private fun refresh() {
         clock.update(ClockStyles.byId(style), look())
         for (i in 0..2) values[i]?.text = bars[i]!!.progress.toString()
     }
- 
+
     private fun save(enabled: Boolean) {
         val p = prefs()
         if (p == null) {
@@ -592,7 +592,7 @@ class MainActivity : Activity() {
             .apply()
         toast(if (enabled) "Сохранено. Перезапустите SystemUI или заблокируйте экран" else "Сброшено")
     }
- 
+
     /** Сбрасывает цвет и все эффекты, выключает модуль и перерисовывает экран с настройками по умолчанию. */
     private fun resetAll() {
         gradient = false
@@ -610,7 +610,7 @@ class MainActivity : Activity() {
         save(false)
         recreate()
     }
- 
+
     private fun restartSystemUi() {
         try {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "killall com.android.systemui"))
@@ -618,7 +618,6 @@ class MainActivity : Activity() {
             toast("Нет root-доступа: ${e.message}")
         }
     }
- 
+
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 }
- 
