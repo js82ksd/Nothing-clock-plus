@@ -1,11 +1,11 @@
 package com.example.clockcolor
-
+ 
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import java.util.Calendar
-
+ 
 /** Внешний вид, который стиль применяет к своим фигурам. Все размеры в пикселях. */
 class Look(
     val color: Int,
@@ -18,7 +18,7 @@ class Look(
     val glowRadiusPx: Float,
     val opacity: Int             // 5..100
 )
-
+ 
 /**
  * Свой стиль часов. Один и тот же код рисует и предпросмотр в приложении,
  * и часы на экране блокировки (хук в SystemUI).
@@ -26,41 +26,41 @@ class Look(
 interface ClockStyle {
     val id: String
     val title: String
-
+ 
     /** hh и mm это уже готовые двузначные строки ("07", "05"). Рисовать нужно строго внутри 0..w, 0..h. */
     fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look)
 }
-
+ 
 object ClockStyles {
     val all: List<ClockStyle> = listOf(DotMatrixStyle())
-
+ 
     fun byId(id: String): ClockStyle? = all.firstOrNull { it.id == id }
-
+ 
     fun timeParts(cal: Calendar, is24: Boolean): Pair<String, String> {
         var hour = if (is24) cal.get(Calendar.HOUR_OF_DAY) else cal.get(Calendar.HOUR)
         if (!is24 && hour == 0) hour = 12
         return "%02d".format(hour) to "%02d".format(cal.get(Calendar.MINUTE))
     }
 }
-
+ 
 /**
  * Точечный стиль: цифры из отдельных круглых точек (матрица 5x7).
  * Если область высокая, часы рисуются стопкой (часы над минутами), если широкая, в одну строку.
  * Незажжённые точки показаны едва заметными.
  */
 class DotMatrixStyle : ClockStyle {
-
+ 
     override val id = "dotmatrix"
     override val title = "Точки"
-
+ 
     private val on = Paint(Paint.ANTI_ALIAS_FLAG)
     private val off = Paint(Paint.ANTI_ALIAS_FLAG)
-
+ 
     private var cell = 0f
     private var ox = 0f
     private var oy = 0f
     private var ringWidth = 0f
-
+ 
     private val glyphs = mapOf(
         '0' to arrayOf("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
         '1' to arrayOf("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
@@ -74,12 +74,12 @@ class DotMatrixStyle : ClockStyle {
         '9' to arrayOf("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
         ':' to arrayOf("0", "0", "1", "0", "1", "0", "0")
     )
-
+ 
     override fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look) {
         if (w <= 0 || h <= 0) return
         val a = hh.padStart(2, '0')
         val b = mm.padStart(2, '0')
-
+ 
         // В строку: 5+1+5 + 1 + 1 + 1 + 5+1+5 = 25 колонок, 7 рядов
         // Стопкой: 5+1+5 = 11 колонок, 7 + 2 + 7 = 16 рядов
         val cellRow = minOf(w / 25f, h / 7f)
@@ -90,9 +90,9 @@ class DotMatrixStyle : ClockStyle {
         cell = if (stacked) cellStack else cellRow
         ox = (w - cell * cols) / 2f
         oy = (h - cell * rows) / 2f
-
+ 
         configure(cols, rows, look)
-
+ 
         if (stacked) {
             glyph(canvas, a[0], 0, 0)
             glyph(canvas, a[1], 6, 0)
@@ -106,10 +106,10 @@ class DotMatrixStyle : ClockStyle {
             glyph(canvas, b[1], 20, 0)
         }
     }
-
+ 
     private fun configure(cols: Int, rows: Int, look: Look) {
         val alpha = 255 * look.opacity / 100
-
+ 
         on.color = look.color
         on.alpha = alpha
         on.shader = if (look.gradient) {
@@ -128,13 +128,13 @@ class DotMatrixStyle : ClockStyle {
             on.style = Paint.Style.FILL
         }
         if (look.glow) on.setShadowLayer(look.glowRadiusPx, 0f, 0f, look.color) else on.clearShadowLayer()
-
+ 
         // Незажжённые точки: едва заметные, без градиента и свечения
         off.color = look.color
         off.alpha = alpha / 8
         off.style = Paint.Style.FILL
     }
-
+ 
     private fun glyph(canvas: Canvas, ch: Char, col0: Int, row0: Int) {
         val g = glyphs[ch] ?: return
         val r = cell * 0.38f
@@ -152,3 +152,4 @@ class DotMatrixStyle : ClockStyle {
         }
     }
 }
+ 
