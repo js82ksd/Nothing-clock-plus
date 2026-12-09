@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Main screen -->
+    <string name="module_active">Module active</string>
+    <string name="module_enable">Enable the module in LSPosed</string>
+    <string name="color_title">Clock color</string>
+    <string name="preview">Preview</string>
+    <string name="hex">HEX</string>
+    <string name="rgb">RGB</string>
+    <string name="palette">Palette</string>
+    <string name="clock_style">Clock style</string>
+    <string name="aod_toggle">Custom style on AOD</string>
+    <string name="effects">Effects</string>
+    <string name="second_color">Second color</string>
+    <string name="direction">Direction</string>
+    <string name="gradient">Gradient</string>
+    <string name="outline">Outline (hollow digits)</string>
+    <string name="outline_width">Width</string>
+    <string name="glow">Glow</string>
+    <string name="glow_radius">Radius</string>
+    <string name="opacity">Opacity</string>
+    <string name="font_title">Font (stock clock only)</string>
+
+    <!-- Clock styles -->
+    <string name="style_default">Default</string>
+    <string name="style_dots">Dots</string>
+    <string name="style_pixels">Pixels</string>
+    <string name="style_segments">Segments</string>
+    <string name="style_thin">Thin</string>
+    <string name="style_bold">Bold</string>
+
+    <!-- Fonts -->
+    <string name="font_default">Default</string>
+    <string name="font_thin">Thin</string>
+    <string name="font_light">Light</string>
+    <string name="font_condensed">Condensed</string>
+    <string name="font_mono">Mono</string>
+    <string name="font_serif">Serif</string>
+
+    <!-- Buttons -->
+    <string name="apply">Apply</string>
+    <string name="reset">Reset</string>
+    <string name="restart_systemui">Restart SystemUI (root)</string>
+
+    <!-- Messages -->
+    <string name="toast_enable_module">Enable the module in LSPosed and restart the app</string>
+    <string name="toast_saved">Saved. Restart SystemUI or lock the screen</string>
+    <string name="toast_reset">Reset</string>
+    <string name="toast_no_root">No root access: %s</string>
+
+    <!-- Side menu -->
+    <string name="menu">Menu</string>
+    <string name="menu_open">Open menu</string>
+    <string name="menu_language">Language</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_coming_soon">More features</string>
+    <string name="badge_soon">Soon</string>
+    <string name="lang_system">System</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ru">Русский</string>
+    <string name="coming_soon_title">Coming soon</string>
+    <string name="coming_soon_text">New features are on the way. Stay tuned!</string>
+    <string name="ok">OK</string>
+</resources>
