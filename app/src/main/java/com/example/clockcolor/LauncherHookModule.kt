@@ -3,7 +3,6 @@ package com.example.clockcolor
 import android.view.View
 import android.widget.TextView
 import de.robv.android.xposed.XC_MethodHook
-import de.robv.android.xposed.XSharedPreferences
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
@@ -14,7 +13,7 @@ import java.util.WeakHashMap
  * Existing launcher behavior and preference keys are kept unchanged.
  */
 class LauncherHookModule : HookModule {
-    private val prefs by lazy { XSharedPreferences(BuildConfigLike.PKG, BuildConfigLike.PREFS) }
+    private val prefs by lazy { XposedSettingsRepository() }
     private val logOnce = HashSet<String>()
 
     private fun log(message: String) = XposedBridge.log("ClockColor: $message")
@@ -40,7 +39,7 @@ class LauncherHookModule : HookModule {
                     if (logOnce.add("L:$display")) log("label display=$display")
 
                     // 1 = список приложений в стандартном Launcher3
-                    val key = if (display == 1) "hideDrawerLabels" else "hideHomeLabels"
+                    val key = if (display == 1) SettingKeys.HIDE_DRAWER_LABELS else SettingKeys.HIDE_HOME_LABELS
                     if (prefs.getBoolean(key, false)) p.args[0] = ""
                 }
             })
@@ -69,7 +68,7 @@ class LauncherHookModule : HookModule {
                     val option = p.args.getOrNull(2) ?: return
                     val grid = XposedHelpers.getObjectField(option, "grid") ?: return
                     val orig = gridOriginals.getOrPut(grid) { XposedHelpers.getIntField(grid, "numAllAppsColumns") }
-                    val want = prefs.getInt("drawerColumns", 0)
+                    val want = prefs.getInt(SettingKeys.DRAWER_COLUMNS, 0)
                     val value = if (want in 3..7) want else orig
                     XposedHelpers.setIntField(grid, "numAllAppsColumns", value)
                     p.setObjectExtra("grid", grid)
@@ -99,7 +98,7 @@ class LauncherHookModule : HookModule {
         val home = object : XC_MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) {
                 prefs.reload()
-                if (!prefs.getBoolean("hideHomeSearch", false)) return
+                if (!prefs.getBoolean(SettingKeys.HIDE_HOME_SEARCH, false)) return
                 (XposedHelpers.getObjectField(p.thisObject, "mQsb") as? View)?.visibility = View.GONE
             }
         }
@@ -113,7 +112,7 @@ class LauncherHookModule : HookModule {
         val drawer = object : XC_MethodHook() {
             override fun afterHookedMethod(p: MethodHookParam) {
                 prefs.reload()
-                if (prefs.getBoolean("hideDrawerSearch", false)) (p.thisObject as View).visibility = View.GONE
+                if (prefs.getBoolean(SettingKeys.HIDE_DRAWER_SEARCH, false)) (p.thisObject as View).visibility = View.GONE
             }
         }
         val search = XposedHelpers.findClassIfExists(
@@ -132,8 +131,8 @@ class LauncherHookModule : HookModule {
                 prefs.reload()
                 // 1 = список приложений, 0 = рабочий стол и док, 2 = внутри папки
                 val key = when (XposedHelpers.getIntField(p.thisObject, "mDisplay")) {
-                    0, 2 -> "homeIconScale"
-                    1 -> "drawerIconScale"
+                    0, 2 -> SettingKeys.HOME_ICON_SCALE
+                    1 -> SettingKeys.DRAWER_ICON_SCALE
                     else -> return
                 }
                 val percent = prefs.getInt(key, 100).coerceIn(50, 130)
