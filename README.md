@@ -21,46 +21,54 @@ An Xposed module for LSPosed / Vector
  
 ## About
  
-**Nothing OS++** is an app and Xposed module for customizing Nothing OS and adding features the system doesn't have. The app is organized into sections: pick one on the home screen and tweak it. The home screen lists all sections; **Lock screen** is available now and the rest are on the way. **More features are coming soon!**
+**Nothing OS++** is an app and Xposed module for customizing Nothing OS and adding features the system doesn't have. The app is organized into sections: pick one on the home screen and tweak it.
  
-## Features
+Only the **Lock screen** section is available at the moment. All other sections are **still in development**, and more features are coming soon.
+ 
+## Sections
+ 
+| Section | What it's for | Status |
+|---|---|---|
+| **Lock screen** | Clock color, styles and effects | ✅ Available |
+| **Home screen** | Home screen tweaks | 🚧 In development |
+| **App drawer** | The app drawer that opens from the bottom | 🚧 In development |
+| **Control panel & notifications** | Quick settings and notifications | 🚧 In development |
+| **Other** | Extra tweaks that don't fit elsewhere | 🚧 In development |
+| **Settings** | Tweaks for system settings | 🚧 In development |
  
 ### Lock screen
  
-Custom colors, styles and effects for the lock screen clock.
+Customize the lock screen clock: any color, custom clock styles (Dots, Pixels, Segments, Thin, Bold), gradient, outline, glow and opacity effects, an optional custom clock on AOD, and a live preview right in the app. Details are in the [Lock screen reference](#lock-screen-reference) below.
  
-- 🎨 **Any color:** **R, G, B** sliders, **HEX code** input and a ready-made palette
-- 🔴 **Custom clock styles:** Dots, Pixels, Segments, Thin, Bold. Drawn by the module itself and fit any clock area
-- ✨ **Effects:** gradient, outline, glow and opacity for custom styles and the stock clock, plus font switching for the stock clock
-- 🌙 **Custom clock on AOD** (Always-On Display), optional
-- 👀 **Live preview** of the selected style and effects right in the app
-- 🕐 Works with the stock Nothing OS styles: dot, segment, graphic and others
-- 📱 Colors the status bar clock
-- ↩️ Restore the default look with one tap
-- 🔄 SystemUI restart button (requires root)
+### Everything else
  
-### Coming soon
- 
-New features and sections will be added in future updates. The app already lists them on the home screen, marked *Soon*:
- 
-| Section | Status |
-|---|---|
-| **Lock screen** | ✅ Available |
-| **Home screen** | 🔜 Soon |
-| **App drawer** (the one that opens from the bottom) | 🔜 Soon |
-| **Control panel & notifications** | 🔜 Soon |
-| **Other** | 🔜 Soon |
-| **Settings** | 🔜 Soon |
- 
-Watch the [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) page to stay up to date.
+The remaining sections are listed in the app and marked *Soon*, but they don't do anything yet. They will be added in future updates. Watch the [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) page to stay up to date.
  
 ## Requirements
  
 | What you need | Details |
 |---|---|
-| Phone | A Nothing phone running **Nothing OS 4.1** (other versions are untested, class names may differ) |
+| Phone | A Nothing or CMF phone running **Nothing OS 4.1** (see [Compatibility](#compatibility)) |
 | Root | Magisk, KernelSU or similar |
 | Framework | **LSPosed** or **Vector** (an LSPosed fork) |
+ 
+## Compatibility
+ 
+| Device | Nothing OS 4.1 | Nothing OS 5.0 (Android 17) |
+|---|---|---|
+| Nothing Phone (2) | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| Nothing Phone (2a) | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| Nothing Phone (2a) Plus | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| Nothing Phone (3a) | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| Nothing Phone (3a) Pro | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| Nothing Phone (3) | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| Nothing Phone (3a) Lite | ✅ Tested | ❌ Not supported yet, not tested |
+| Nothing Phone (4a) | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| Nothing Phone (4a) Pro | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+| CMF Phone 1 | ✅ Tested | ❌ Not supported yet, not tested |
+| CMF Phone 2 Pro | ⚪ Not tested, should work | ❌ Not supported yet, not tested |
+ 
+"Should work" means the phone runs the same Nothing OS 4.1, so the internal class names the module hooks are expected to match. It hasn't been confirmed on those phones. If you try it on a device that isn't marked as tested, please let me know the result by opening an [issue](https://github.com/js82ksd/Nothing-clock-plus/issues).
  
 ## Installation
  
@@ -71,17 +79,26 @@ Watch the [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) pag
  
 ## Usage
  
-1. Open the *Nothing OS++* app and tap **Lock screen** on the home screen (use the ← button to go back).
-2. Pick a color with the sliders, a HEX code or the palette.
-3. Choose a **clock style**: "Standard" keeps the stock Nothing OS clock, the others are drawn by the module.
-4. Optionally add effects and enable **Custom style on AOD**.
-5. Tap **Apply**.
-6. Tap **Restart SystemUI** (requires root), or lock and unlock the screen.
+1. Open the *Nothing OS++* app and tap a section on the home screen (use the ← button to go back).
+2. Change the settings and tap **Apply**.
+3. Tap **Restart SystemUI** (requires root), or lock and unlock the screen.
  
 > [!NOTE]
-> The color and settings are read from the module's preferences at most once per second. The new look takes effect when the clock is redrawn or appears on screen.
+> Settings are read from the module's preferences at most once per second. The new look takes effect when the affected element is redrawn or appears on screen.
  
-### Clock styles
+## Lock screen reference
+ 
+Everything below is about the **Lock screen** section, the only one available for now.
+ 
+<details>
+<summary><b>Usage and clock styles</b></summary>
+ 
+1. Pick a color with the sliders, a HEX code or the palette.
+2. Choose a **clock style**: "Standard" keeps the stock Nothing OS clock, the others are drawn by the module.
+3. Optionally add effects and enable **Custom style on AOD**.
+4. Tap **Apply**, then restart SystemUI or lock the screen.
+ 
+#### Clock styles
  
 | Style | Description |
 |---|---|
@@ -94,7 +111,10 @@ Watch the [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) pag
  
 Custom styles choose their layout automatically: a single line (`12:34`) for a wide area and a stacked layout (hours above minutes) for a tall one.
  
-## How it works (Lock screen)
+</details>
+ 
+<details>
+<summary><b>How it works</b></summary>
  
 The lock screen clock in Nothing OS is drawn by SystemUI using its own views (`com.nothing.systemui.shared.clocks.view.*`) rather than a regular `TextView`, so `setTextColor` has no effect.
  
@@ -108,7 +128,10 @@ The module hooks SystemUI and:
  
 Settings are passed from the app to SystemUI via `XSharedPreferences` (supported by LSPosed / Vector). The same style code draws both the in-app preview and the lock screen clock.
  
-## Troubleshooting
+</details>
+ 
+<details>
+<summary><b>Troubleshooting</b></summary>
  
 Check the logs (from a PC with adb):
  
@@ -138,7 +161,10 @@ adb logcat | grep ClockColor
  
 **If a custom style doesn't show up:** make sure the style isn't set to "Standard" and that you tapped "Apply", then restart SystemUI. If the log contains `custom style failed`, include that line in your issue.
  
-## Limitations (Lock screen)
+</details>
+ 
+<details>
+<summary><b>Limitations</b></summary>
  
 - Internal Nothing OS class names may change with system updates, in which case some styles will need to be updated.
 - The color isn't applied instantly; it takes effect once the clock is redrawn.
@@ -147,6 +173,15 @@ adb logcat | grep ClockColor
 - The font only changes for the stock clock; for custom styles, the digit shapes are defined by the style.
 - Custom styles replace the entire lock screen clock. The date and weather stay stock.
 - On AOD, custom styles are drawn without glow. Since the display is always on, darker colors and moderate opacity are recommended. This mode is experimental.
+ 
+</details>
+ 
+<details>
+<summary><b>Adding your own clock style</b></summary>
+ 
+A style is a single class implementing `ClockStyle` (`app/src/main/java/com/example/clockcolor/ClockStyle.kt`): its `draw` method receives a `Canvas`, the area size, the time and appearance parameters (`Look`). Add an instance to the `ClockStyles.all` list and the style will appear in the app and the preview automatically.
+ 
+</details>
  
 ## Building from source
  
@@ -157,10 +192,6 @@ cd Nothing-clock-plus
 ```
  
 The APK will appear in `app/build/outputs/apk/debug/`. Builds also run automatically via GitHub Actions.
- 
-## Adding your own clock style
- 
-A style is a single class implementing `ClockStyle` (`app/src/main/java/com/example/clockcolor/ClockStyle.kt`): its `draw` method receives a `Canvas`, the area size, the time and appearance parameters (`Look`). Add an instance to the `ClockStyles.all` list and the style will appear in the app and the preview automatically.
  
 ## License
  
