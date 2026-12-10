@@ -741,11 +741,52 @@ class MainActivity : Activity() {
         )
     }
  
-    /** Страница раздела с планируемыми функциями: все пункты неактивны. */
+    /** Ключ настройки "скрыть подписи" для раздела, null = в разделе пока нет функций. */
+    private fun labelsKey(titleRes: Int): String? = when (titleRes) {
+        R.string.section_home -> "hideHomeLabels"
+        R.string.section_drawer -> "hideDrawerLabels"
+        else -> null
+    }
+
+    private fun addLabelsControls(key: String) {
+        val saved = prefs()?.getBoolean(key, false) ?: false
+        plannedList.addView(
+            toggle(getString(R.string.hide_labels), saved) { on ->
+                val p = prefs()
+                if (p == null) {
+                    toast(getString(R.string.toast_enable_module))
+                } else {
+                    p.edit().putBoolean(key, on).apply()
+                    toast(getString(R.string.toast_restart_launcher))
+                }
+            },
+            params(0, dp(52))
+        )
+        plannedList.addView(
+            pill(getString(R.string.restart_launcher), filled = false, muted = true) { restartLauncher() },
+            params(12, dp(52))
+        )
+    }
+
+    private fun restartLauncher() {
+        try {
+            Runtime.getRuntime().exec(arrayOf("su", "-c", "am force-stop com.nothing.launcher"))
+        } catch (e: Exception) {
+            toast(getString(R.string.toast_no_root, e.message ?: ""))
+        }
+    }
+
+    /** Страница раздела: рабочие настройки (если есть) и планируемые функции. */
     private fun openPlanned(titleRes: Int, items: List<Int>) {
         (plannedTopBar.getChildAt(1) as TextView).text = getString(titleRes)
         plannedList.removeAllViews()
-        plannedList.addView(mono(getString(R.string.planned_note), 11f, ACCENT))
+        val key = labelsKey(titleRes)
+        if (key == null) {
+            plannedList.addView(mono(getString(R.string.planned_note), 11f, ACCENT))
+        } else {
+            addLabelsControls(key)
+            plannedList.addView(mono(getString(R.string.planned_label), 10f, MUTED), params(32))
+        }
         items.forEach { res ->
             plannedList.addView(
                 homeRow(getString(res), null, false) { toast(getString(R.string.coming_soon_title)) },
@@ -851,7 +892,7 @@ class MainActivity : Activity() {
         // Разделы, которые появятся позже: открывают список планируемых функций
         plannedSections.forEach { (title, items) ->
             homeRoot.addView(
-                homeRow(getString(title), null, false) { openPlanned(title, items) },
+                homeRow(getString(title), null, labelsKey(title) != null) { openPlanned(title, items) },
                 params(12, dp(76))
             )
         }
@@ -1053,4 +1094,3 @@ class MainActivity : Activity() {
  
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 }
- 
