@@ -64,17 +64,6 @@
 
     <!-- Home / navigation -->
     <string name="home_title">Settings</string>
-    <string name="home_subtitle">PERSONALIZE YOUR DEVICE</string>
-    <string name="clock_card_title">Make your lock screen yours</string>
-    <string name="open_settings">OPEN SETTINGS</string>
-    <string name="sections_title">MORE SECTIONS</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_clock">Clock</string>
-    <string name="nav_tools">Tools</string>
-    <string name="tools_subtitle">QUICK ACTIONS &amp; APP MANAGEMENT</string>
-    <string name="tools_system">SYSTEM</string>
-    <string name="tools_backup">BACKUP &amp; RESTORE</string>
-    <string name="tools_maintenance">MAINTENANCE</string>
     <string name="lock_screen">Lock screen</string>
     <string name="lock_screen_desc">Color, style, effects</string>
     <string name="back">Back</string>
@@ -128,4 +117,18 @@
     <string name="columns_default">Default</string>
     <string name="restart_launcher">Restart launcher</string>
     <string name="toast_restart_launcher">Saved. Restart the launcher to apply</string>
+
+    <!-- Device information on the home screen -->
+    <string name="device_info">DEVICE INFORMATION</string>
+    <string name="device_model">Model</string>
+    <string name="android_version">System version</string>
+    <string name="root_access">Root access</string>
+    <string name="module_status">LSPosed module</string>
+    <string name="su_found">su found · not verified</string>
+    <string name="su_missing">su not found</string>
+    <string name="module_available">Enabled in app</string>
+    <string name="module_unavailable">Disabled in app</string>
+    <string name="settings_sections">SETTINGS</string>
+    <string name="module_status_note">LSPosed framework activation must be checked in LSPosed Manager.</string>
+
 </resources>
