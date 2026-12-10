@@ -3,10 +3,7 @@ package com.example.clockcolor
 import android.content.Context
 import android.content.SharedPreferences
 
-/**
- * App-side access to the private configuration file.
- * Cross-process readers use ConfigProvider; no filesystem permission tricks.
- */
+/** App-side access to the private configuration file. */
 class SettingsRepository private constructor(
     private val delegate: SharedPreferences
 ) : SharedPreferences by delegate {
