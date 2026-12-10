@@ -20,9 +20,7 @@ class Look(
     val outlineWidthPx: Float,
     val glow: Boolean,
     val glowRadiusPx: Float,
-    val opacity: Int,            // 5..100
-    val plate: Boolean = false,
-    val plateOpacity: Int = 78
+    val opacity: Int             // 5..100
 )
  
 /**
@@ -45,11 +43,7 @@ object ClockStyles {
         AnalogStyle(),
         BinaryStyle(),
         TextStyle("thin", "Тонкий", "sans-serif-thin"),
-        TextStyle("bold", "Жирный", "sans-serif-black"),
-        TextStyle("rounded", "Rounded", "sans-serif-rounded"),
-        TextStyle("mono", "Mono", "monospace"),
-        WideTextStyle(),
-        StackedTextStyle()
+        TextStyle("bold", "Жирный", "sans-serif-black")
     )
  
     fun byId(id: String): ClockStyle? = all.firstOrNull { it.id == id }
@@ -63,27 +57,6 @@ object ClockStyles {
  
 /** Общая настройка кисти под Look: цвет, прозрачность, градиент, контур, свечение. Возвращает толщину контура (0 если выключен). */
 internal object StyleUtil {
-    private val plateFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF111111.toInt() }
-    private val plateEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF777777.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 1.2f
-    }
-
-    /** Minimal dark panel behind the clock, matching Nothing's monochrome surfaces. */
-    fun drawPlate(canvas: Canvas, w: Int, h: Int, look: Look) {
-        if (!look.plate || w <= 0 || h <= 0) return
-        val left = w * 0.035f
-        val top = h * 0.08f
-        val right = w * 0.965f
-        val bottom = h * 0.92f
-        val radius = minOf(w, h) * 0.12f
-        plateFill.alpha = (look.plateOpacity.coerceIn(10, 100) * 2.15f).toInt().coerceIn(0, 220)
-        plateEdge.alpha = (look.plateOpacity.coerceIn(10, 100) * 0.55f).toInt().coerceIn(0, 90)
-        canvas.drawRoundRect(left, top, right, bottom, radius, radius, plateFill)
-        canvas.drawRoundRect(left, top, right, bottom, radius, radius, plateEdge)
-    }
-
     fun configure(
         on: Paint, off: Paint?, look: Look,
         left: Float, top: Float, right: Float, bottom: Float,
@@ -364,70 +337,6 @@ class TextStyle(
     }
 }
  
-
-/** Широкий стиль с увеличенным расстоянием между символами. */
-class WideTextStyle : ClockStyle {
-    override val id = "wide"
-    override val title = "Wide"
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.LEFT
-        typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    }
-    private val bounds = Rect()
-
-    override fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look) {
-        if (w <= 0 || h <= 0) return
-        val row = "${hh.padStart(2, '0')}:${mm.padStart(2, '0')}"
-        paint.textSize = 100f
-        paint.getTextBounds("0123456789", 0, 10, bounds)
-        val glyphH = bounds.height().toFloat().coerceAtLeast(1f)
-        val tracking = 18f
-        val baseWidth = row.sumOf { paint.measureText(it.toString()).toDouble() }.toFloat() + tracking * (row.length - 1)
-        val scale = minOf(w * 0.94f / baseWidth, h * 0.78f / glyphH)
-        paint.textSize = 100f * scale
-        val spacing = tracking * scale
-        val width = row.sumOf { paint.measureText(it.toString()).toDouble() }.toFloat() + spacing * (row.length - 1)
-        val boundsTop = Rect()
-        paint.getTextBounds("0123456789", 0, 10, boundsTop)
-        val baseline = (h - boundsTop.height() * scale) / 2f - boundsTop.top * scale
-        StyleUtil.configure(paint, null, look, (w - width) / 2f, baseline - glyphH * scale, (w + width) / 2f, baseline, glyphH * scale * 0.08f)
-        var x = (w - width) / 2f
-        row.forEach { ch ->
-            val str = ch.toString()
-            canvas.drawText(str, x, baseline, paint)
-            x += paint.measureText(str) + spacing
-        }
-    }
-}
-
-/** Две строки времени без разделителя — компактный вертикальный вариант. */
-class StackedTextStyle : ClockStyle {
-    override val id = "stacked"
-    override val title = "Stacked"
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
-    private val bounds = Rect()
-
-    override fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look) {
-        if (w <= 0 || h <= 0) return
-        val a = hh.padStart(2, '0')
-        val b = mm.padStart(2, '0')
-        paint.textSize = 100f
-        paint.getTextBounds("0123456789", 0, 10, bounds)
-        val digitH = bounds.height().toFloat().coerceAtLeast(1f)
-        val sampleW = maxOf(paint.measureText(a), paint.measureText(b))
-        val scale = minOf(w * 0.88f / sampleW, h * 0.38f / digitH)
-        paint.textSize = 100f * scale
-        val gap = digitH * scale * 0.22f
-        val total = digitH * scale * 2f + gap
-        val top = (h - total) / 2f
-        StyleUtil.configure(paint, null, look, w * 0.08f, top, w * 0.92f, top + total, digitH * scale * 0.08f)
-        canvas.drawText(a, w / 2f, top + digitH * scale, paint)
-        canvas.drawText(b, w / 2f, top + digitH * scale * 2f + gap, paint)
-    }
-}
 
 /** Цвет в зависимости от времени суток: ночь, рассвет, день, закат. Плавно переходит между опорными точками. */
 object TimeColors {
