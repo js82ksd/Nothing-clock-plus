@@ -1,6 +1,3 @@
-
-    
-  
 package com.example.clockcolor
 
 import de.robv.android.xposed.IXposedHookLoadPackage
@@ -9,9 +6,11 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 
 /** Xposed entry point. Feature-specific hooks are delegated to separate modules. */
 class MainHook : IXposedHookLoadPackage {
-    private val modules: List<HookModule> by lazy {
-        listOf(ClockHook(), LauncherHookModule())
-    }
+    // No lazy delegate: keep the collection type explicit for Kotlin's type inference.
+    private val modules: List<HookModule> = listOf(
+        ClockHook(),
+        LauncherHookModule()
+    )
 
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         if (lpparam.packageName != "com.android.systemui" &&
@@ -27,4 +26,3 @@ class MainHook : IXposedHookLoadPackage {
         }
     }
 }
-
