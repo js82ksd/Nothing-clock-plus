@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Main screen -->
     <string name="module_active">Module active</string>
     <string name="module_enable">Enable the module in LSPosed</string>
     <string name="preview">Preview</string>
@@ -20,8 +19,6 @@
     <string name="background_plate">Background plate</string>
     <string name="opacity">Opacity</string>
     <string name="font_title">Font (stock clock only)</string>
-
-    <!-- Clock styles -->
     <string name="style_default">Default</string>
     <string name="style_dots">Dots</string>
     <string name="style_pixels">Pixels</string>
@@ -37,33 +34,23 @@
     <string name="toast_backup_restored">Settings restored</string>
     <string name="toast_backup_error">Backup error: %s</string>
     <string name="err_not_backup">This file is not a Nothing OS++ backup</string>
-
-    <!-- Fonts -->
     <string name="font_default">Default</string>
     <string name="font_thin">Thin</string>
     <string name="font_light">Light</string>
     <string name="font_condensed">Condensed</string>
     <string name="font_mono">Mono</string>
     <string name="font_serif">Serif</string>
-
-    <!-- Buttons -->
     <string name="apply">Apply</string>
     <string name="reset">Reset</string>
     <string name="restart_systemui">Restart SystemUI (root)</string>
-
-    <!-- Messages -->
     <string name="toast_enable_module">Enable the module in LSPosed and restart the app</string>
     <string name="toast_saved">Saved. Restart SystemUI or lock the screen</string>
     <string name="toast_reset">Reset</string>
     <string name="toast_no_root">No root access: %s</string>
-
-    <!-- Side menu -->
     <string name="menu">Menu</string>
     <string name="menu_open">Open menu</string>
     <string name="badge_soon">Soon</string>
     <string name="coming_soon_title">Coming soon</string>
-
-    <!-- Home / navigation -->
     <string name="home_title">Settings</string>
     <string name="home_subtitle">PERSONALIZE YOUR DEVICE</string>
     <string name="clock_card_title">Make your lock screen yours</string>
@@ -85,8 +72,6 @@
     <string name="section_control">Control panel &amp; notifications</string>
     <string name="section_other">Other</string>
     <string name="section_settings">Settings</string>
-
-    <!-- Planned (not working yet) -->
     <string name="planned_label">Coming soon</string>
     <string name="planned_note">Not working yet. These features are planned.</string>
     <string name="lock_p_date">Date &amp; weather style and color</string>
@@ -121,7 +106,6 @@
     <string name="set_p_hide">Hide unused entries in Settings</string>
     <string name="set_p_links">Quick links to hidden system screens</string>
     <string name="set_p_icons">Custom icons &amp; colors for sections</string>
-    <!-- Launcher -->
     <string name="hide_labels">Hide icon labels</string>
     <string name="icon_size_title">Icon size (restart the launcher to apply)</string>
     <string name="hide_search">Hide search bar</string>
@@ -129,4 +113,15 @@
     <string name="columns_default">Default</string>
     <string name="restart_launcher">Restart launcher</string>
     <string name="toast_restart_launcher">Saved. Restart the launcher to apply</string>
+    <string name="device_info">DEVICE INFORMATION</string>
+    <string name="device_model">Device</string>
+    <string name="android_version">Android version</string>
+    <string name="su_found">su binary detected</string>
+    <string name="su_missing">su binary not found</string>
+    <string name="root_access">Root</string>
+    <string name="module_status">Module status</string>
+    <string name="module_available">Module preferences available</string>
+    <string name="module_unavailable">Module preferences unavailable</string>
+    <string name="module_status_note">LSPosed activation must be confirmed in LSPosed Manager.</string>
+    <string name="settings_sections">SETTINGS</string>
 </resources>
