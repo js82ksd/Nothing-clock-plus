@@ -7,13 +7,9 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.util.Log
+import org.json.JSONObject
 
-/**
- * Read-only bridge for the Xposed processes.
- *
- * SharedPreferences remain private to the module app. Only the system UI,
- * Nothing Launcher and Android Settings processes can request a snapshot.
- */
+/** Read-only bridge for the Xposed processes. */
 class ConfigProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
@@ -27,25 +23,20 @@ class ConfigProvider : ContentProvider() {
             return null
         }
 
-        val snapshot = ctx.getSharedPreferences(BuildConfigLike.PREFS, 0).all
-        val result = Bundle()
+        val snapshot = ctx.getSharedPreferences(BuildConfigLike.PREFS, android.content.Context.MODE_PRIVATE).all
+        val json = JSONObject()
         for ((key, value) in snapshot) {
             when (value) {
-                is Boolean -> result.putBoolean(key, value)
-                is Int -> result.putInt(key, value)
-                is Long -> result.putLong(key, value)
-                is Float -> result.putFloat(key, value)
-                is String -> result.putString(key, value)
+                is Boolean, is Int, is Long, is Float, is String -> json.put(key, value)
                 // String sets are not currently used by Nothing OS++ settings.
             }
         }
-        return result
+        return Bundle().apply { putString(RESULT_JSON, json.toString()) }
     }
 
     private fun isAllowedCaller(): Boolean {
         val ctx = context ?: return false
-        val packages = ctx.packageManager.getPackagesForUid(Binder.getCallingUid())
-            ?: return false
+        val packages = ctx.packageManager.getPackagesForUid(Binder.getCallingUid()) ?: return false
         return packages.any { it in ALLOWED_PACKAGES }
     }
 
@@ -58,12 +49,13 @@ class ConfigProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
     override fun update(
-        uri: Uri, values: ContentValues?, selection: String?,
-        selectionArgs: Array<out String>?
+        uri: Uri, values: ContentValues?,
+        selection: String?, selectionArgs: Array<out String>?
     ): Int = 0
 
     companion object {
         const val METHOD_GET_ALL = "get_all"
+        const val RESULT_JSON = "config_json"
         private const val TAG = "NothingOS++Config"
         private val ALLOWED_PACKAGES = setOf(
             BuildConfigLike.PKG,
