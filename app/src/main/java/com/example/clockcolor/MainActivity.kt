@@ -56,7 +56,6 @@ private class StylePreviewView(ctx: Context) : View(ctx) {
  
     override fun onDraw(canvas: Canvas) {
         val l = look ?: return
-        StyleUtil.drawPlate(canvas, width, height, l)
         style.draw(canvas, width, height, "12", "34", l)
     }
 }
@@ -82,7 +81,6 @@ class MainActivity : Activity() {
     private var style = "default"
     private var aod = false
     private var timeColor = false
-    private var plate = false
  
     private val presets = intArrayOf(
         Color.WHITE,
@@ -301,7 +299,6 @@ class MainActivity : Activity() {
             style = p.getString("style", "default") ?: "default"
             aod = p.getBoolean("aod", false)
             timeColor = p.getBoolean("timeColor", false)
-            plate = p.getBoolean("plate", false)
         }
         var initialColor = saved
         // Восстановление несохранённых правок после смены языка (recreate)
@@ -320,7 +317,6 @@ class MainActivity : Activity() {
                 style = b.getString("s_style", style)
                 aod = b.getBoolean("s_aod")
                 timeColor = b.getBoolean("s_time")
-                plate = b.getBoolean("s_plate", plate)
             }
         }
  
@@ -554,14 +550,6 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(16) }
         )
         root.addView(glowBox, params(4))
-
-        root.addView(
-            toggle(getString(R.string.background_plate), plate) {
-                plate = it
-                refresh()
-            },
-            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(16) }
-        )
  
         // Прозрачность
         root.addView(
@@ -1165,7 +1153,6 @@ class MainActivity : Activity() {
         outState.putString("s_style", style)
         outState.putBoolean("s_aod", aod)
         outState.putBoolean("s_time", timeColor)
-        outState.putBoolean("s_plate", plate)
         outState.putBoolean("s_page", onPage && activePage === pageView)
     }
  
@@ -1200,7 +1187,7 @@ class MainActivity : Activity() {
         val d = resources.displayMetrics.density
         val c1 = if (timeColor) TimeColors.at(0) else current()
         val c2 = if (timeColor && gradient) TimeColors.at(240) else color2
-        return Look(c1, c2, gradient, gradDir, outline, outlineW * d, glow, glowR * d, opacity, plate)
+        return Look(c1, c2, gradient, gradDir, outline, outlineW * d, glow, glowR * d, opacity)
     }
  
     private fun refresh() {
@@ -1229,7 +1216,6 @@ class MainActivity : Activity() {
             .putString("style", style)
             .putBoolean("aod", aod)
             .putBoolean("timeColor", timeColor)
-            .putBoolean("plate", plate)
             .apply()
         toast(getString(if (enabled) R.string.toast_saved else R.string.toast_reset))
     }
@@ -1248,7 +1234,6 @@ class MainActivity : Activity() {
         style = "default"
         aod = false
         timeColor = false
-        plate = false
         setColor(Color.WHITE)
         save(false)
         recreate()
