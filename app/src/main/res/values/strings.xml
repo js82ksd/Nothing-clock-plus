@@ -103,6 +103,7 @@
     <!-- Launcher -->
     <string name="hide_labels">Hide icon labels</string>
     <string name="icon_size_title">Icon size (restart the launcher to apply)</string>
+    <string name="hide_search">Hide search bar</string>
     <string name="restart_launcher">Restart launcher</string>
     <string name="toast_restart_launcher">Saved. Restart the launcher to apply</string>
 </resources>
