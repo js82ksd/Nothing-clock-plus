@@ -35,8 +35,7 @@ private class Cfg(
     val opacity: Int = 100,      // 5..100
     val font: String = "default",
     val style: String = "default", // "default" = штатные часы, иначе id своего стиля
-    val aod: Boolean = false,      // рисовать свой стиль и на всегда включённом экране
-    val plate: Boolean = false
+    val aod: Boolean = false       // рисовать свой стиль и на всегда включённом экране
 )
 
 /** Исходные параметры Paint, чтобы вернуть их при отключении эффектов. */
@@ -103,8 +102,7 @@ class ClockHook : IXposedHookLoadPackage {
                     opacity = prefs.getInt("opacity", 100).coerceIn(5, 100),
                     font = prefs.getString("font", "default") ?: "default",
                     style = prefs.getString("style", "default") ?: "default",
-                    aod = prefs.getBoolean("aod", false),
-                    plate = prefs.getBoolean("plate", false)
+                    aod = prefs.getBoolean("aod", false)
                 )
                 cached = c
             } else {
@@ -366,13 +364,11 @@ class ClockHook : IXposedHookLoadPackage {
                     outlineWidthPx = g.outlineW * d,
                     glow = g.glow && !dozing, // на AOD без свечения: дешевле для батареи
                     glowRadiusPx = g.glowR * d,
-                    opacity = g.opacity,
-                    plate = g.plate
+                    opacity = g.opacity
                 )
                 val (hh, mm) = ClockStyles.timeParts(Calendar.getInstance(), DateFormat.is24HourFormat(v.context))
                 canvas.save()
                 try {
-                    StyleUtil.drawPlate(canvas, v.width, v.height, look)
                     style.draw(canvas, v.width, v.height, hh, mm, look)
                 } finally {
                     canvas.restore()
