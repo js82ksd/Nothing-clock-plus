@@ -498,7 +498,39 @@ class ClockHook : IXposedHookLoadPackage {
                 }
             })
         hookIconSize(cl, icon)
+        hookSearchBar(cl)
         log("launcher hooks installed")
+    }
+
+    // Скрываем строку поиска на рабочем столе (в доке) и в списке приложений
+    private fun hookSearchBar(cl: ClassLoader) {
+        val home = object : XC_MethodHook() {
+            override fun afterHookedMethod(p: MethodHookParam) {
+                prefs.reload()
+                if (!prefs.getBoolean("hideHomeSearch", false)) return
+                (XposedHelpers.getObjectField(p.thisObject, "mQsb") as? View)?.visibility = View.GONE
+            }
+        }
+        val hotseat = XposedHelpers.findClassIfExists("com.android.launcher3.Hotseat", cl)
+        if (hotseat == null) log("Hotseat not found")
+        else {
+            XposedBridge.hookAllMethods(hotseat, "setInsets", home)
+            XposedBridge.hookAllMethods(hotseat, "updateQsbWidget", home)
+        }
+
+        val drawer = object : XC_MethodHook() {
+            override fun afterHookedMethod(p: MethodHookParam) {
+                prefs.reload()
+                if (prefs.getBoolean("hideDrawerSearch", false)) (p.thisObject as View).visibility = View.GONE
+            }
+        }
+        val search = XposedHelpers.findClassIfExists(
+            "com.nothing.launcher.allapps.search.NTAppsSearchContainerLayout", cl)
+        if (search == null) log("drawer search not found")
+        else {
+            XposedBridge.hookAllMethods(search, "onFinishInflate", drawer)
+            XposedBridge.hookAllMethods(search, "setInsets", drawer)
+        }
     }
 
     // Размер иконок: масштабируем mIconSize там, где лаунчер его задаёт
