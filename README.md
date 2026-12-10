@@ -12,8 +12,6 @@ An Xposed module for LSPosed / Vector
 ![Android](https://img.shields.io/badge/Android-10%2B-3DDC84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
  
-
- 
 </div>
  
 ---
@@ -23,7 +21,7 @@ An Xposed module for LSPosed / Vector
  
 ## About
  
-**Nothing OS++** is an app and Xposed module for customizing Nothing OS and adding features the system doesn't have. The app is organized into sections: pick one on the home screen and tweak it. Right now there is one section, **Lock screen**, and new sections are on the way. **More features are coming soon!**
+**Nothing OS++** is an app and Xposed module for customizing Nothing OS and adding features the system doesn't have. The app is organized into sections: pick one on the home screen and tweak it. The home screen lists all sections; **Lock screen** is available now and the rest are on the way. **More features are coming soon!**
  
 ## Features
  
@@ -43,7 +41,18 @@ Custom colors, styles and effects for the lock screen clock.
  
 ### Coming soon
  
-New features and sections will be added in future updates. The app already has placeholders for them on the home screen. Watch the [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) page to stay up to date.
+New features and sections will be added in future updates. The app already lists them on the home screen, marked *Soon*:
+ 
+| Section | Status |
+|---|---|
+| **Lock screen** | ✅ Available |
+| **Home screen** | 🔜 Soon |
+| **App drawer** (the one that opens from the bottom) | 🔜 Soon |
+| **Control panel & notifications** | 🔜 Soon |
+| **Other** | 🔜 Soon |
+| **Settings** | 🔜 Soon |
+ 
+Watch the [Releases](https://github.com/js82ksd/Nothing-clock-plus/releases) page to stay up to date.
  
 ## Requirements
  
@@ -62,7 +71,7 @@ New features and sections will be added in future updates. The app already has p
  
 ## Usage
  
-1. Open the *Nothing OS++* app and choose a section on the home screen, for example **Lock screen**.
+1. Open the *Nothing OS++* app and tap **Lock screen** on the home screen (use the ← button to go back).
 2. Pick a color with the sliders, a HEX code or the palette.
 3. Choose a **clock style**: "Standard" keeps the stock Nothing OS clock, the others are drawn by the module.
 4. Optionally add effects and enable **Custom style on AOD**.
@@ -156,4 +165,5 @@ A style is a single class implementing `ClockStyle` (`app/src/main/java/com/exam
 ## License
  
 See the [LICENSE](LICENSE) file for details.
+ 
  
