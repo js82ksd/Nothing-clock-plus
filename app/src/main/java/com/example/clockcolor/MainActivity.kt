@@ -725,7 +725,7 @@ class MainActivity : Activity() {
             },
             LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(12) }
         )
-        header.addView(mono("Nothing clock+", 14f, TEXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        header.addView(mono("Nothing OS++", 14f, TEXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         header.addView(
             TextView(this).apply {
                 text = "☰"
