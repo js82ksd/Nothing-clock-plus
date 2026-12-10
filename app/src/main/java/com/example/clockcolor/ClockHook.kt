@@ -13,7 +13,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import de.robv.android.xposed.XC_MethodHook
-import de.robv.android.xposed.XSharedPreferences
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
@@ -55,7 +54,7 @@ private class Saved(p: Paint) {
 
 class ClockHook : HookModule {
 
-    private val prefs by lazy { XSharedPreferences(BuildConfigLike.PKG, BuildConfigLike.PREFS) }
+    private val prefs by lazy { XposedSettingsRepository() }
     private val hooked = HashSet<String>()
     private val dumped = HashSet<String>()
     private val logOnce = HashSet<String>()
@@ -86,22 +85,22 @@ class ClockHook : HookModule {
         if (now - cachedAt > 1000) {
             cachedAt = now
             prefs.reload()
-            if (prefs.getBoolean("enabled", false)) {
-                val timed = prefs.getBoolean("timeColor", false)
-                val c = if (timed) TimeColors.at(0) else prefs.getInt("color", 0)
+            if (prefs.getBoolean(SettingKeys.ENABLED, false)) {
+                val timed = prefs.getBoolean(SettingKeys.TIME_COLOR, false)
+                val c = if (timed) TimeColors.at(0) else prefs.getInt(SettingKeys.COLOR, 0)
                 cfg = Cfg(
                     color = c,
-                    gradient = prefs.getBoolean("gradient", false),
-                    color2 = if (timed && prefs.getBoolean("gradient", false)) TimeColors.at(240) else prefs.getInt("color2", c),
-                    gradDir = prefs.getInt("gradDir", 2),
-                    outline = prefs.getBoolean("outline", false),
-                    outlineW = prefs.getInt("outlineW", 2).coerceIn(1, 12),
-                    glow = prefs.getBoolean("glow", false),
-                    glowR = prefs.getInt("glowR", 12).coerceIn(1, 60),
-                    opacity = prefs.getInt("opacity", 100).coerceIn(5, 100),
-                    font = prefs.getString("font", "default") ?: "default",
-                    style = prefs.getString("style", "default") ?: "default",
-                    aod = prefs.getBoolean("aod", false)
+                    gradient = prefs.getBoolean(SettingKeys.GRADIENT, false),
+                    color2 = if (timed && prefs.getBoolean(SettingKeys.GRADIENT, false)) TimeColors.at(240) else prefs.getInt(SettingKeys.COLOR_2, c),
+                    gradDir = prefs.getInt(SettingKeys.GRADIENT_DIRECTION, 2),
+                    outline = prefs.getBoolean(SettingKeys.OUTLINE, false),
+                    outlineW = prefs.getInt(SettingKeys.OUTLINE_WIDTH, 2).coerceIn(1, 12),
+                    glow = prefs.getBoolean(SettingKeys.GLOW, false),
+                    glowR = prefs.getInt(SettingKeys.GLOW_RADIUS, 12).coerceIn(1, 60),
+                    opacity = prefs.getInt(SettingKeys.OPACITY, 100).coerceIn(5, 100),
+                    font = prefs.getString(SettingKeys.FONT, "default") ?: "default",
+                    style = prefs.getString(SettingKeys.STYLE, "default") ?: "default",
+                    aod = prefs.getBoolean(SettingKeys.AOD, false)
                 )
                 cached = c
             } else {
