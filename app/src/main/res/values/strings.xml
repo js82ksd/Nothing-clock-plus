@@ -64,6 +64,17 @@
 
     <!-- Home / navigation -->
     <string name="home_title">Settings</string>
+    <string name="home_subtitle">PERSONALIZE YOUR DEVICE</string>
+    <string name="clock_card_title">Make your lock screen yours</string>
+    <string name="open_settings">OPEN SETTINGS</string>
+    <string name="sections_title">MORE SECTIONS</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_clock">Clock</string>
+    <string name="nav_tools">Tools</string>
+    <string name="tools_subtitle">QUICK ACTIONS &amp; APP MANAGEMENT</string>
+    <string name="tools_system">SYSTEM</string>
+    <string name="tools_backup">BACKUP &amp; RESTORE</string>
+    <string name="tools_maintenance">MAINTENANCE</string>
     <string name="lock_screen">Lock screen</string>
     <string name="lock_screen_desc">Color, style, effects</string>
     <string name="back">Back</string>
