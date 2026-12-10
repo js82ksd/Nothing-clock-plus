@@ -27,6 +27,15 @@
     <string name="style_segments">Segments</string>
     <string name="style_thin">Thin</string>
     <string name="style_bold">Bold</string>
+    <string name="style_analog">Analog</string>
+    <string name="style_binary">Binary</string>
+    <string name="time_color_toggle">Color by time of day</string>
+    <string name="export_settings">Export settings</string>
+    <string name="import_settings">Import settings</string>
+    <string name="toast_backup_saved">Settings saved to file</string>
+    <string name="toast_backup_restored">Settings restored</string>
+    <string name="toast_backup_error">Backup error: %s</string>
+    <string name="err_not_backup">This file is not a Nothing OS++ backup</string>
 
     <!-- Fonts -->
     <string name="font_default">Default</string>
@@ -104,6 +113,8 @@
     <string name="hide_labels">Hide icon labels</string>
     <string name="icon_size_title">Icon size (restart the launcher to apply)</string>
     <string name="hide_search">Hide search bar</string>
+    <string name="drawer_columns_title">Columns in the app drawer (restart the launcher to apply)</string>
+    <string name="columns_default">Default</string>
     <string name="restart_launcher">Restart launcher</string>
     <string name="toast_restart_launcher">Saved. Restart the launcher to apply</string>
 </resources>
