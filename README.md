@@ -12,7 +12,7 @@ An Xposed module for LSPosed / Vector
 ![Android](https://img.shields.io/badge/Android-10%2B-3DDC84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
  
-[Русский](README.ru.md) · **English**
+
  
 </div>
  
