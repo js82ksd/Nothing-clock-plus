@@ -1,6 +1,7 @@
 package com.example.clockcolor
  
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
@@ -39,6 +40,8 @@ object ClockStyles {
         DotMatrixStyle(),
         PixelStyle(),
         SegmentStyle(),
+        AnalogStyle(),
+        BinaryStyle(),
         TextStyle("thin", "Тонкий", "sans-serif-thin"),
         TextStyle("bold", "Жирный", "sans-serif-black")
     )
@@ -334,3 +337,130 @@ class TextStyle(
     }
 }
  
+
+/** Цвет в зависимости от времени суток: ночь, рассвет, день, закат. Плавно переходит между опорными точками. */
+object TimeColors {
+    private val stops = listOf(
+        0 to 0xFF5B6CFF.toInt(),      // 00:00 ночь
+        330 to 0xFFFF7A59.toInt(),    // 05:30 рассвет
+        480 to 0xFFFFD60A.toInt(),    // 08:00 утро
+        720 to 0xFFFFFFFF.toInt(),    // 12:00 день
+        1020 to 0xFFFFB347.toInt(),   // 17:00 золотой час
+        1170 to 0xFFFF5E8A.toInt(),   // 19:30 закат
+        1320 to 0xFF8E6CFF.toInt(),   // 22:00 вечер
+        1440 to 0xFF5B6CFF.toInt()    // 24:00 = 00:00
+    )
+
+    private fun lerp(a: Int, b: Int, f: Float): Int = (a + (b - a) * f).toInt().coerceIn(0, 255)
+
+    /** Цвет для текущего времени, сдвинутого на offsetMinutes (для второго цвета градиента). */
+    fun at(offsetMinutes: Int = 0): Int {
+        val cal = Calendar.getInstance()
+        val t = (((cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE) + offsetMinutes) % 1440) + 1440) % 1440
+        var i = 0
+        while (i < stops.size - 2 && t >= stops[i + 1].first) i++
+        val t0 = stops[i].first
+        val c0 = stops[i].second
+        val t1 = stops[i + 1].first
+        val c1 = stops[i + 1].second
+        val f = if (t1 == t0) 0f else (t - t0).toFloat() / (t1 - t0)
+        return Color.rgb(
+            lerp(Color.red(c0), Color.red(c1), f),
+            lerp(Color.green(c0), Color.green(c1), f),
+            lerp(Color.blue(c0), Color.blue(c1), f)
+        )
+    }
+}
+
+/** Аналоговые часы: циферблат из точек и две стрелки. */
+class AnalogStyle : ClockStyle {
+
+    override val id = "analog"
+    override val title = "Стрелки"
+
+    private val on = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look) {
+        if (w <= 0 || h <= 0) return
+        val hour = (hh.toIntOrNull() ?: 0) % 12
+        val minute = mm.toIntOrNull() ?: 0
+
+        val cx = w / 2f
+        val cy = h / 2f
+        val radius = minOf(w, h) / 2f * 0.92f
+        StyleUtil.configure(on, null, look, cx - radius, cy - radius, cx + radius, cy + radius, radius * 0.05f)
+
+        // Метки часов: по четвертям крупнее
+        on.style = Paint.Style.FILL
+        for (i in 0 until 12) {
+            val a = Math.toRadians(i * 30.0 - 90.0)
+            val big = i % 3 == 0
+            val r = radius * (if (big) 0.055f else 0.032f)
+            val d = radius * 0.9f
+            canvas.drawCircle(cx + (Math.cos(a) * d).toFloat(), cy + (Math.sin(a) * d).toFloat(), r, on)
+        }
+
+        // Стрелки
+        on.style = Paint.Style.STROKE
+        on.strokeCap = Paint.Cap.ROUND
+        val aMin = Math.toRadians(minute * 6.0 - 90.0)
+        val aHour = Math.toRadians((hour + minute / 60.0) * 30.0 - 90.0)
+        on.strokeWidth = radius * 0.05f
+        canvas.drawLine(
+            cx, cy,
+            cx + (Math.cos(aMin) * radius * 0.7f).toFloat(), cy + (Math.sin(aMin) * radius * 0.7f).toFloat(), on
+        )
+        on.strokeWidth = radius * 0.075f
+        canvas.drawLine(
+            cx, cy,
+            cx + (Math.cos(aHour) * radius * 0.45f).toFloat(), cy + (Math.sin(aHour) * radius * 0.45f).toFloat(), on
+        )
+        on.style = Paint.Style.FILL
+        canvas.drawCircle(cx, cy, radius * 0.06f, on)
+    }
+}
+
+/** Двоично-десятичные часы: четыре колонки точек, каждая цифра записана битами (8-4-2-1). */
+class BinaryStyle : ClockStyle {
+
+    override val id = "binary"
+    override val title = "Двоичные"
+
+    private val on = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val off = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    // Положение колонок в клетках: часы (десятки, единицы), промежуток, минуты (десятки, единицы)
+    private val colX = floatArrayOf(0f, 1f, 2.5f, 3.5f)
+    // Сколько нижних битов у колонки: десятки часов 2, единицы 4, десятки минут 3, единицы 4
+    private val bits = intArrayOf(2, 4, 3, 4)
+
+    override fun draw(canvas: Canvas, w: Int, h: Int, hh: String, mm: String, look: Look) {
+        if (w <= 0 || h <= 0) return
+        val a = hh.padStart(2, '0')
+        val b = mm.padStart(2, '0')
+        val digits = intArrayOf(
+            a[0] - '0', a[1] - '0', b[0] - '0', b[1] - '0'
+        )
+
+        val cell = minOf(w / 4.5f, h / 4f)
+        val ox = (w - cell * 4.5f) / 2f
+        val oy = (h - cell * 4f) / 2f
+        val ring = StyleUtil.configure(on, off, look, ox, oy, ox + cell * 4.5f, oy + cell * 4f, cell * 0.25f)
+        val r = cell * 0.32f
+
+        for (col in 0 until 4) {
+            val d = digits[col].coerceIn(0, 9)
+            for (row in 0 until 4) {
+                val bit = 3 - row              // верхний ряд = вес 8
+                if (bit >= bits[col]) continue // у этой колонки таких битов нет
+                val cx = ox + (colX[col] + 0.5f) * cell
+                val cy = oy + (row + 0.5f) * cell
+                if ((d shr bit) and 1 == 1) {
+                    canvas.drawCircle(cx, cy, r - ring / 2f, on)
+                } else {
+                    canvas.drawCircle(cx, cy, r * 0.5f, off)
+                }
+            }
+        }
+    }
+}
