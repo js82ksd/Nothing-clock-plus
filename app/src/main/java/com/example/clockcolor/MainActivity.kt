@@ -764,6 +764,16 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun addSearchToggle(key: String) {
+        val saved = prefs()?.getBoolean(key, false) ?: false
+        plannedList.addView(
+            toggle(getString(R.string.hide_search), saved) { on ->
+                prefs()?.edit()?.putBoolean(key, on)?.apply()
+            },
+            params(12, dp(52))
+        )
+    }
+
     private fun addIconSizeControl(key: String) {
         val saved = (prefs()?.getInt(key, 100) ?: 100).coerceIn(50, 130)
         plannedList.addView(mono(getString(R.string.icon_size_title), 10f, MUTED), params(24))
@@ -792,6 +802,7 @@ class MainActivity : Activity() {
             plannedList.addView(mono(getString(R.string.planned_note), 11f, ACCENT))
         } else {
             addLabelsControls(key)
+            addSearchToggle(if (titleRes == R.string.section_home) "hideHomeSearch" else "hideDrawerSearch")
             addIconSizeControl(if (titleRes == R.string.section_home) "homeIconScale" else "drawerIconScale")
             plannedList.addView(
                 pill(getString(R.string.restart_launcher), filled = false, muted = true) { restartLauncher() },
