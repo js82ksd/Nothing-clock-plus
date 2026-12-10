@@ -196,5 +196,3 @@ The APK will appear in `app/build/outputs/apk/debug/`. Builds also run automatic
 ## License
  
 See the [LICENSE](LICENSE) file for details.
- 
- 
