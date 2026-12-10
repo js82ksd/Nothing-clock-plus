@@ -103,6 +103,38 @@ class MainActivity : Activity() {
     private lateinit var topBar: LinearLayout
     private lateinit var bottomBar: LinearLayout
     private var onPage = false
+    private lateinit var activePage: View
+    private lateinit var plannedView: View
+    private lateinit var plannedTopBar: LinearLayout
+    private lateinit var plannedList: LinearLayout
+ 
+    // Запланированные функции (пока не работают): раздел -> список пунктов
+    private val lockPlanned = listOf(
+        R.string.lock_p_date, R.string.lock_p_fonts, R.string.lock_p_aod,
+        R.string.lock_p_gradient, R.string.lock_p_shortcuts
+    )
+    private val plannedSections = listOf(
+        R.string.section_home to listOf(
+            R.string.home_p_grid, R.string.home_p_icons, R.string.home_p_glow,
+            R.string.home_p_glass, R.string.home_p_folders, R.string.home_p_widgets,
+            R.string.home_p_gestures, R.string.home_p_search, R.string.home_p_anim
+        ),
+        R.string.section_drawer to listOf(
+            R.string.drawer_p_grid, R.string.drawer_p_bg, R.string.drawer_p_hide,
+            R.string.drawer_p_sort, R.string.drawer_p_search
+        ),
+        R.string.section_control to listOf(
+            R.string.ctrl_p_tiles, R.string.ctrl_p_style, R.string.ctrl_p_notif,
+            R.string.ctrl_p_icons, R.string.ctrl_p_battery, R.string.ctrl_p_clock
+        ),
+        R.string.section_other to listOf(
+            R.string.other_p_widgets, R.string.other_p_dark, R.string.other_p_backup,
+            R.string.other_p_presets
+        ),
+        R.string.section_settings to listOf(
+            R.string.set_p_hide, R.string.set_p_links, R.string.set_p_icons
+        )
+    )
  
     // Боковое меню
     private lateinit var drawer: View
@@ -529,6 +561,15 @@ class MainActivity : Activity() {
             params(8)
         )
  
+        // Запланированные функции раздела (пока не работают)
+        root.addView(mono(getString(R.string.planned_label), 10f, MUTED), params(32))
+        lockPlanned.forEach { res ->
+            root.addView(
+                homeRow(getString(res), null, false) { toast(getString(R.string.coming_soon_title)) },
+                params(10, dp(64))
+            )
+        }
+ 
         // Кнопка перезапуска остаётся в конце страницы; «Применить» и «Сбросить» закреплены внизу
         root.addView(
             pill(getString(R.string.restart_systemui), filled = false, muted = true) { restartSystemUi() },
@@ -540,31 +581,7 @@ class MainActivity : Activity() {
             addView(root)
         }
  
-        topBar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(BG)
-            setPadding(dp(8), dp(48), dp(16), dp(8))
-            addView(
-                TextView(this@MainActivity).apply {
-                    text = "←"
-                    textSize = 24f
-                    gravity = Gravity.CENTER
-                    setTextColor(TEXT)
-                    contentDescription = getString(R.string.back)
-                    background = RippleDrawable(
-                        ColorStateList.valueOf(0x33808080),
-                        rounded(Color.TRANSPARENT, 24),
-                        null
-                    )
-                    setOnClickListener { showPage(false) }
-                },
-                LinearLayout.LayoutParams(dp(48), dp(48))
-            )
-            addView(
-                mono(getString(R.string.lock_screen), 14f, TEXT),
-                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) }
-            )
-        }
+        topBar = buildTopBar(getString(R.string.lock_screen))
  
         bottomBar = LinearLayout(this).apply {
             setBackgroundColor(BG)
@@ -591,6 +608,28 @@ class MainActivity : Activity() {
             addView(bottomBar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
  
+        activePage = pageView
+        plannedTopBar = buildTopBar("")
+        plannedList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(20), dp(24), dp(32))
+        }
+        plannedView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(BG)
+            visibility = View.GONE
+            isClickable = true
+            addView(plannedTopBar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(divider())
+            addView(
+                ScrollView(this@MainActivity).apply {
+                    isVerticalScrollBarEnabled = false
+                    addView(plannedList)
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
+            )
+        }
+ 
         homeView = buildHome(p != null)
  
         scrim = View(this).apply {
@@ -604,6 +643,7 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
             addView(homeView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(pageView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(plannedView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(scrim, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(drawer, FrameLayout.LayoutParams(drawerWidth, MATCH_PARENT))
         }
@@ -613,6 +653,7 @@ class MainActivity : Activity() {
             val b = ins.systemWindowInsetBottom
             homeRoot.setPadding(dp(24), t + dp(16), dp(24), b + dp(24))
             topBar.setPadding(dp(8), t + dp(8), dp(16), dp(8))
+            plannedTopBar.setPadding(dp(8), t + dp(8), dp(16), dp(8))
             bottomBar.setPadding(dp(24), dp(12), dp(24), b + dp(12))
             ins
         }
@@ -641,8 +682,8 @@ class MainActivity : Activity() {
     private fun showPage(show: Boolean, animate: Boolean = true) {
         if (!animate) {
             onPage = show
-            pageView.visibility = vis(show)
-            pageView.translationX = 0f
+            activePage.visibility = vis(show)
+            activePage.translationX = 0f
             homeView.visibility = vis(!show)
             homeView.translationX = 0f
             homeView.alpha = 1f
@@ -654,9 +695,9 @@ class MainActivity : Activity() {
         val w = resources.displayMetrics.widthPixels.toFloat()
         val d = 240L
         if (show) {
-            pageView.translationX = w
-            pageView.visibility = View.VISIBLE
-            pageView.animate().translationX(0f).setDuration(d).start()
+            activePage.translationX = w
+            activePage.visibility = View.VISIBLE
+            activePage.animate().translationX(0f).setDuration(d).start()
             homeView.animate().translationX(-w * 0.25f).alpha(0f).setDuration(d).withEndAction {
                 homeView.visibility = View.GONE
                 homeView.translationX = 0f
@@ -667,11 +708,52 @@ class MainActivity : Activity() {
             homeView.alpha = 0f
             homeView.visibility = View.VISIBLE
             homeView.animate().translationX(0f).alpha(1f).setDuration(d).start()
-            pageView.animate().translationX(w).setDuration(d).withEndAction {
-                pageView.visibility = View.GONE
-                pageView.translationX = 0f
+            activePage.animate().translationX(w).setDuration(d).withEndAction {
+                activePage.visibility = View.GONE
+                activePage.translationX = 0f
             }.start()
         }
+    }
+ 
+    private fun buildTopBar(titleText: String): LinearLayout = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(BG)
+        setPadding(dp(8), dp(48), dp(16), dp(8))
+        addView(
+            TextView(this@MainActivity).apply {
+                text = "←"
+                textSize = 24f
+                gravity = Gravity.CENTER
+                setTextColor(TEXT)
+                contentDescription = getString(R.string.back)
+                background = RippleDrawable(
+                    ColorStateList.valueOf(0x33808080),
+                    rounded(Color.TRANSPARENT, 24),
+                    null
+                )
+                setOnClickListener { showPage(false) }
+            },
+            LinearLayout.LayoutParams(dp(48), dp(48))
+        )
+        addView(
+            mono(titleText, 14f, TEXT),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(8) }
+        )
+    }
+ 
+    /** Страница раздела с планируемыми функциями: все пункты неактивны. */
+    private fun openPlanned(titleRes: Int, items: List<Int>) {
+        (plannedTopBar.getChildAt(1) as TextView).text = getString(titleRes)
+        plannedList.removeAllViews()
+        plannedList.addView(mono(getString(R.string.planned_note), 11f, ACCENT))
+        items.forEach { res ->
+            plannedList.addView(
+                homeRow(getString(res), null, false) { toast(getString(R.string.coming_soon_title)) },
+                params(12, dp(64))
+            )
+        }
+        activePage = plannedView
+        showPage(true)
     }
  
     /** Карточка раздела на главной. Неактивные — приглушённые заглушки «Скоро». */
@@ -760,21 +842,16 @@ class MainActivity : Activity() {
         )
  
         homeRoot.addView(
-            homeRow(getString(R.string.lock_screen), getString(R.string.lock_screen_desc), true) { showPage(true) },
+            homeRow(getString(R.string.lock_screen), getString(R.string.lock_screen_desc), true) {
+                activePage = pageView
+                showPage(true)
+            },
             params(24, dp(76))
         )
-        // Разделы, которые появятся позже
-        listOf(
-            R.string.section_home,
-            R.string.section_drawer,
-            R.string.section_control,
-            R.string.section_other,
-            R.string.section_settings
-        ).forEach { title ->
+        // Разделы, которые появятся позже: открывают список планируемых функций
+        plannedSections.forEach { (title, items) ->
             homeRoot.addView(
-                homeRow(getString(title), null, false) {
-                    toast(getString(R.string.coming_soon_title))
-                },
+                homeRow(getString(title), null, false) { openPlanned(title, items) },
                 params(12, dp(76))
             )
         }
@@ -884,7 +961,7 @@ class MainActivity : Activity() {
         outState.putString("s_font", font)
         outState.putString("s_style", style)
         outState.putBoolean("s_aod", aod)
-        outState.putBoolean("s_page", onPage)
+        outState.putBoolean("s_page", onPage && activePage === pageView)
     }
  
     private fun current() = Color.rgb(bars[0]!!.progress, bars[1]!!.progress, bars[2]!!.progress)
