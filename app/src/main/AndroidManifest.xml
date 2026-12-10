@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="Nothing clock+"
+        android:label="Nothing OS++"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
  
         <meta-data android:name="xposedmodule" android:value="true"/>
-        <meta-data android:name="xposeddescription" android:value="Custom colors, styles and effects for the lock screen clock"/>
+        <meta-data android:name="xposeddescription" android:value="Customization and extras for Nothing OS"/>
         <meta-data android:name="xposedminversion" android:value="93"/>
         <meta-data android:name="xposedscope" android:resource="@array/xposed_scope"/>
         <meta-data android:name="xposedsharedprefs" android:value="true"/>
@@ -18,3 +18,4 @@
         </activity>
     </application>
 </manifest>
+ 
