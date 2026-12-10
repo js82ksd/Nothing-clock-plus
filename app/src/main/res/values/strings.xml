@@ -19,7 +19,7 @@
     <string name="glow_radius">Radius</string>
     <string name="opacity">Opacity</string>
     <string name="font_title">Font (stock clock only)</string>
- 
+
     <!-- Clock styles -->
     <string name="style_default">Default</string>
     <string name="style_dots">Dots</string>
@@ -27,7 +27,7 @@
     <string name="style_segments">Segments</string>
     <string name="style_thin">Thin</string>
     <string name="style_bold">Bold</string>
- 
+
     <!-- Fonts -->
     <string name="font_default">Default</string>
     <string name="font_thin">Thin</string>
@@ -35,24 +35,24 @@
     <string name="font_condensed">Condensed</string>
     <string name="font_mono">Mono</string>
     <string name="font_serif">Serif</string>
- 
+
     <!-- Buttons -->
     <string name="apply">Apply</string>
     <string name="reset">Reset</string>
     <string name="restart_systemui">Restart SystemUI (root)</string>
- 
+
     <!-- Messages -->
     <string name="toast_enable_module">Enable the module in LSPosed and restart the app</string>
     <string name="toast_saved">Saved. Restart SystemUI or lock the screen</string>
     <string name="toast_reset">Reset</string>
     <string name="toast_no_root">No root access: %s</string>
- 
+
     <!-- Side menu -->
     <string name="menu">Menu</string>
     <string name="menu_open">Open menu</string>
     <string name="badge_soon">Soon</string>
     <string name="coming_soon_title">Coming soon</string>
- 
+
     <!-- Home / navigation -->
     <string name="home_title">Settings</string>
     <string name="lock_screen">Lock screen</string>
@@ -64,5 +64,40 @@
     <string name="section_control">Control panel &amp; notifications</string>
     <string name="section_other">Other</string>
     <string name="section_settings">Settings</string>
+
+    <!-- Planned (not working yet) -->
+    <string name="planned_label">Coming soon</string>
+    <string name="planned_note">Not working yet. These features are planned.</string>
+    <string name="lock_p_date">Date &amp; weather style and color</string>
+    <string name="lock_p_fonts">Custom fonts from a file</string>
+    <string name="lock_p_aod">Separate clock style for AOD</string>
+    <string name="lock_p_gradient">Time-of-day gradient</string>
+    <string name="lock_p_shortcuts">Bottom shortcuts: hide or set custom actions</string>
+    <string name="home_p_grid">Icon grid size (columns &amp; rows)</string>
+    <string name="home_p_icons">Icon &amp; label size, hide labels</string>
+    <string name="home_p_glow">Label glow &amp; effects</string>
+    <string name="home_p_glass">Matte &amp; transparent (liquid glass) icons and folders</string>
+    <string name="home_p_folders">Custom folder shapes</string>
+    <string name="home_p_widgets">Widget &amp; dock colors</string>
+    <string name="home_p_gestures">Gestures (e.g. double tap to lock)</string>
+    <string name="home_p_search">Hide search bar</string>
+    <string name="home_p_anim">Animation speed &amp; type</string>
+    <string name="drawer_p_grid">Columns &amp; icon size</string>
+    <string name="drawer_p_bg">Background color &amp; transparency</string>
+    <string name="drawer_p_hide">Hide apps without disabling them</string>
+    <string name="drawer_p_sort">Custom categories &amp; sorting</string>
+    <string name="drawer_p_search">Search bar position &amp; look</string>
+    <string name="ctrl_p_tiles">Number of quick settings tiles</string>
+    <string name="ctrl_p_style">Tile color, shape &amp; transparency</string>
+    <string name="ctrl_p_notif">Notification panel look</string>
+    <string name="ctrl_p_icons">Hide status bar icons</string>
+    <string name="ctrl_p_battery">Battery % &amp; network speed in status bar</string>
+    <string name="ctrl_p_clock">Status bar clock color &amp; format</string>
+    <string name="other_p_widgets">Remove the limit of 2 community widgets</string>
+    <string name="other_p_dark">Force dark mode for apps</string>
+    <string name="other_p_backup">Backup &amp; restore settings</string>
+    <string name="other_p_presets">Presets, import &amp; export</string>
+    <string name="set_p_hide">Hide unused entries in Settings</string>
+    <string name="set_p_links">Quick links to hidden system screens</string>
+    <string name="set_p_icons">Custom icons &amp; colors for sections</string>
 </resources>
- 
