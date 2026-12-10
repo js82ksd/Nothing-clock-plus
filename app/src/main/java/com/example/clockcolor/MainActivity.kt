@@ -169,12 +169,11 @@ class MainActivity : Activity() {
         if (f.length == src.length) null else f
     }
  
-    @Suppress("DEPRECATION")
-    private fun prefs() = try {
-        getSharedPreferences(BuildConfigLike.PREFS, Context.MODE_WORLD_READABLE)
-    } catch (e: SecurityException) {
-        null // модуль не активирован в LSPosed
+    private val settingsRepository by lazy(LazyThreadSafetyMode.NONE) {
+        SettingsRepository.open(this)
     }
+
+    private fun prefs(): SettingsRepository? = settingsRepository
  
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
  
@@ -285,20 +284,20 @@ class MainActivity : Activity() {
         window.navigationBarColor = BG
  
         val p = prefs()
-        val saved = p?.getInt("color", Color.WHITE) ?: Color.WHITE
+        val saved = p?.getInt(SettingKeys.COLOR, Color.WHITE) ?: Color.WHITE
         if (p != null) {
-            gradient = p.getBoolean("gradient", false)
-            color2 = p.getInt("color2", color2)
-            gradDir = p.getInt("gradDir", 2)
-            outline = p.getBoolean("outline", false)
-            outlineW = p.getInt("outlineW", 2).coerceIn(1, 8)
-            glow = p.getBoolean("glow", false)
-            glowR = p.getInt("glowR", 12).coerceIn(2, 40)
-            opacity = p.getInt("opacity", 100).coerceIn(10, 100)
-            font = p.getString("font", "default") ?: "default"
-            style = p.getString("style", "default") ?: "default"
-            aod = p.getBoolean("aod", false)
-            timeColor = p.getBoolean("timeColor", false)
+            gradient = p.getBoolean(SettingKeys.GRADIENT, false)
+            color2 = p.getInt(SettingKeys.COLOR_2, color2)
+            gradDir = p.getInt(SettingKeys.GRADIENT_DIRECTION, 2)
+            outline = p.getBoolean(SettingKeys.OUTLINE, false)
+            outlineW = p.getInt(SettingKeys.OUTLINE_WIDTH, 2).coerceIn(1, 8)
+            glow = p.getBoolean(SettingKeys.GLOW, false)
+            glowR = p.getInt(SettingKeys.GLOW_RADIUS, 12).coerceIn(2, 40)
+            opacity = p.getInt(SettingKeys.OPACITY, 100).coerceIn(10, 100)
+            font = p.getString(SettingKeys.FONT, "default") ?: "default"
+            style = p.getString(SettingKeys.STYLE, "default") ?: "default"
+            aod = p.getBoolean(SettingKeys.AOD, false)
+            timeColor = p.getBoolean(SettingKeys.TIME_COLOR, false)
         }
         var initialColor = saved
         // Восстановление несохранённых правок после смены языка (recreate)
@@ -651,7 +650,7 @@ class MainActivity : Activity() {
             )
         }
  
-        homeView = buildHome(p?.getBoolean("enabled", false) == true)
+        homeView = buildHome(p?.getBoolean(SettingKeys.ENABLED, false) == true)
  
         scrim = View(this).apply {
             setBackgroundColor(0x99000000.toInt())
@@ -764,8 +763,8 @@ class MainActivity : Activity() {
  
     /** Ключ настройки "скрыть подписи" для раздела, null = в разделе пока нет функций. */
     private fun labelsKey(titleRes: Int): String? = when (titleRes) {
-        R.string.section_home -> "hideHomeLabels"
-        R.string.section_drawer -> "hideDrawerLabels"
+        R.string.section_home -> SettingKeys.HIDE_HOME_LABELS
+        R.string.section_drawer -> SettingKeys.HIDE_DRAWER_LABELS
         else -> null
     }
 
@@ -853,9 +852,9 @@ class MainActivity : Activity() {
             plannedList.addView(mono(getString(R.string.planned_note), 11f, ACCENT))
         } else {
             addLabelsControls(key)
-            addSearchToggle(if (titleRes == R.string.section_home) "hideHomeSearch" else "hideDrawerSearch")
-            addIconSizeControl(if (titleRes == R.string.section_home) "homeIconScale" else "drawerIconScale")
-            if (titleRes == R.string.section_drawer) addColumnsControl("drawerColumns")
+            addSearchToggle(if (titleRes == R.string.section_home) SettingKeys.HIDE_HOME_SEARCH else SettingKeys.HIDE_DRAWER_SEARCH)
+            addIconSizeControl(if (titleRes == R.string.section_home) SettingKeys.HOME_ICON_SCALE else SettingKeys.DRAWER_ICON_SCALE)
+            if (titleRes == R.string.section_drawer) addColumnsControl(SettingKeys.DRAWER_COLUMNS)
             plannedList.addView(
                 pill(getString(R.string.restart_launcher), filled = false, muted = true) { restartLauncher() },
                 params(16, dp(52))
@@ -1202,20 +1201,20 @@ class MainActivity : Activity() {
             return
         }
         p.edit()
-            .putBoolean("enabled", enabled)
-            .putInt("color", current())
-            .putBoolean("gradient", gradient)
-            .putInt("color2", color2)
-            .putInt("gradDir", gradDir)
-            .putBoolean("outline", outline)
-            .putInt("outlineW", outlineW)
-            .putBoolean("glow", glow)
-            .putInt("glowR", glowR)
-            .putInt("opacity", opacity)
-            .putString("font", font)
-            .putString("style", style)
-            .putBoolean("aod", aod)
-            .putBoolean("timeColor", timeColor)
+            .putBoolean(SettingKeys.ENABLED, enabled)
+            .putInt(SettingKeys.COLOR, current())
+            .putBoolean(SettingKeys.GRADIENT, gradient)
+            .putInt(SettingKeys.COLOR_2, color2)
+            .putInt(SettingKeys.GRADIENT_DIRECTION, gradDir)
+            .putBoolean(SettingKeys.OUTLINE, outline)
+            .putInt(SettingKeys.OUTLINE_WIDTH, outlineW)
+            .putBoolean(SettingKeys.GLOW, glow)
+            .putInt(SettingKeys.GLOW_RADIUS, glowR)
+            .putInt(SettingKeys.OPACITY, opacity)
+            .putString(SettingKeys.FONT, font)
+            .putString(SettingKeys.STYLE, style)
+            .putBoolean(SettingKeys.AOD, aod)
+            .putBoolean(SettingKeys.TIME_COLOR, timeColor)
             .apply()
         toast(getString(if (enabled) R.string.toast_saved else R.string.toast_reset))
     }
