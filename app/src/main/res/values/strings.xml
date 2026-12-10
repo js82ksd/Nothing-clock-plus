@@ -102,6 +102,7 @@
     <string name="set_p_icons">Custom icons &amp; colors for sections</string>
     <!-- Launcher -->
     <string name="hide_labels">Hide icon labels</string>
+    <string name="icon_size_title">Icon size (restart the launcher to apply)</string>
     <string name="restart_launcher">Restart launcher</string>
     <string name="toast_restart_launcher">Saved. Restart the launcher to apply</string>
 </resources>
