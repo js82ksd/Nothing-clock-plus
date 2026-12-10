@@ -88,11 +88,12 @@ class ClockHook : IXposedHookLoadPackage {
             cachedAt = now
             prefs.reload()
             if (prefs.getBoolean("enabled", false)) {
-                val c = prefs.getInt("color", 0)
+                val timed = prefs.getBoolean("timeColor", false)
+                val c = if (timed) TimeColors.at(0) else prefs.getInt("color", 0)
                 cfg = Cfg(
                     color = c,
                     gradient = prefs.getBoolean("gradient", false),
-                    color2 = prefs.getInt("color2", c),
+                    color2 = if (timed && prefs.getBoolean("gradient", false)) TimeColors.at(240) else prefs.getInt("color2", c),
                     gradDir = prefs.getInt("gradDir", 2),
                     outline = prefs.getBoolean("outline", false),
                     outlineW = prefs.getInt("outlineW", 2).coerceIn(1, 12),
@@ -499,7 +500,52 @@ class ClockHook : IXposedHookLoadPackage {
             })
         hookIconSize(cl, icon)
         hookSearchBar(cl)
+        hookGrid(cl)
         log("launcher hooks installed")
+    }
+
+    // Количество колонок в списке приложений: подменяем поле сетки перед initGrid.
+    // Если лаунчер из-за нового значения падает (адаптивные спецификации), возвращаем стандартное.
+    private val gridOriginals = WeakHashMap<Any, Int>()
+    private var gridDisabled = false
+
+    private fun hookGrid(cl: ClassLoader) {
+        val idp = XposedHelpers.findClassIfExists("com.android.launcher3.InvariantDeviceProfile", cl)
+        if (idp == null) {
+            log("InvariantDeviceProfile not found")
+            return
+        }
+        val hook = object : XC_MethodHook() {
+            override fun beforeHookedMethod(p: MethodHookParam) {
+                if (gridDisabled) return
+                runCatching {
+                    prefs.reload()
+                    val option = p.args.getOrNull(2) ?: return
+                    val grid = XposedHelpers.getObjectField(option, "grid") ?: return
+                    val orig = gridOriginals.getOrPut(grid) { XposedHelpers.getIntField(grid, "numAllAppsColumns") }
+                    val want = prefs.getInt("drawerColumns", 0)
+                    val value = if (want in 3..7) want else orig
+                    XposedHelpers.setIntField(grid, "numAllAppsColumns", value)
+                    p.setObjectExtra("grid", grid)
+                    if (value != orig && logOnce.add("G:$value")) log("drawer columns $orig -> $value")
+                }.onFailure { log("grid hook failed: $it") }
+            }
+
+            override fun afterHookedMethod(p: MethodHookParam) {
+                if (p.throwable == null) return
+                val grid = p.getObjectExtra("grid") ?: return
+                val orig = gridOriginals[grid] ?: return
+                // Ошибка в initGrid: возвращаем стандартные колонки, выключаем функцию до перезапуска лаунчера
+                log("initGrid failed with custom columns, reverting: ${p.throwable}")
+                gridDisabled = true
+                XposedHelpers.setIntField(grid, "numAllAppsColumns", orig)
+                runCatching {
+                    p.result = XposedBridge.invokeOriginalMethod(p.method, p.thisObject, p.args)
+                    p.throwable = null
+                }.onFailure { log("revert failed: $it") }
+            }
+        }
+        XposedBridge.hookAllMethods(idp, "initGrid", hook)
     }
 
     // Скрываем строку поиска на рабочем столе (в доке) и в списке приложений
