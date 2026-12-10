@@ -471,7 +471,37 @@ class ClockHook : IXposedHookLoadPackage {
     }
 
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
-        if (lpparam.packageName != "com.android.systemui") return
+        when (lpparam.packageName) {
+            "com.android.systemui" -> hookSystemUi()
+            "com.nothing.launcher" -> hookLauncher(lpparam.classLoader)
+        }
+    }
+
+    // Лаунчер: скрываем подписи под иконками
+    private fun hookLauncher(cl: ClassLoader) {
+        val icon = XposedHelpers.findClassIfExists("com.android.launcher3.BubbleTextView", cl)
+        if (icon == null) {
+            log("BubbleTextView not found")
+            return
+        }
+        XposedHelpers.findAndHookMethod(icon, "setText",
+            CharSequence::class.java, TextView.BufferType::class.java,
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(p: MethodHookParam) {
+                    prefs.reload()
+                    val display = XposedHelpers.callMethod(p.thisObject, "getIconDisplay") as Int
+                    if (logOnce.add("L:$display")) log("label display=$display")
+
+                    // 1 = список приложений в стандартном Launcher3
+                    val key = if (display == 1) "hideDrawerLabels" else "hideHomeLabels"
+                    // true только для теста, пока нет переключателя в приложении
+                    if (prefs.getBoolean(key, true)) p.args[0] = ""
+                }
+            })
+        log("launcher hooks installed")
+    }
+
+    private fun hookSystemUi() {
         log("loaded in SystemUI")
 
         // Paint.setColor: пока идёт отрисовка часов, подменяем цвет (альфа сохраняется и масштабируется прозрачностью)
