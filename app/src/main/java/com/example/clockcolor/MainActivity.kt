@@ -762,9 +762,16 @@ class MainActivity : Activity() {
             },
             params(0, dp(52))
         )
+    }
+
+    private fun addIconSizeControl(key: String) {
+        val saved = (prefs()?.getInt(key, 100) ?: 100).coerceIn(50, 130)
+        plannedList.addView(mono(getString(R.string.icon_size_title), 10f, MUTED), params(24))
         plannedList.addView(
-            pill(getString(R.string.restart_launcher), filled = false, muted = true) { restartLauncher() },
-            params(12, dp(52))
+            seekRow("%", 50, 130, saved) { value ->
+                prefs()?.edit()?.putInt(key, value)?.apply()
+            },
+            params(8)
         )
     }
 
@@ -785,6 +792,11 @@ class MainActivity : Activity() {
             plannedList.addView(mono(getString(R.string.planned_note), 11f, ACCENT))
         } else {
             addLabelsControls(key)
+            addIconSizeControl(if (titleRes == R.string.section_home) "homeIconScale" else "drawerIconScale")
+            plannedList.addView(
+                pill(getString(R.string.restart_launcher), filled = false, muted = true) { restartLauncher() },
+                params(16, dp(52))
+            )
             plannedList.addView(mono(getString(R.string.planned_label), 10f, MUTED), params(32))
         }
         items.forEach { res ->
