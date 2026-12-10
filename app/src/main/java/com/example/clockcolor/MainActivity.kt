@@ -103,6 +103,7 @@ class MainActivity : Activity() {
     // Навигация: главная (список разделов) <-> страница «Экран блокировки»
     private lateinit var homeView: View
     private lateinit var homeRoot: LinearLayout
+    private lateinit var homeBottomBar: LinearLayout
     private lateinit var pageView: View
     private lateinit var topBar: LinearLayout
     private lateinit var bottomBar: LinearLayout
@@ -666,7 +667,8 @@ class MainActivity : Activity() {
         frame.setOnApplyWindowInsetsListener { _, ins ->
             val t = ins.systemWindowInsetTop
             val b = ins.systemWindowInsetBottom
-            homeRoot.setPadding(dp(24), t + dp(16), dp(24), b + dp(24))
+            homeRoot.setPadding(dp(24), t + dp(16), dp(24), dp(12))
+            homeBottomBar.setPadding(dp(12), dp(8), dp(12), b + dp(8))
             topBar.setPadding(dp(8), t + dp(8), dp(16), dp(8))
             plannedTopBar.setPadding(dp(8), t + dp(8), dp(16), dp(8))
             bottomBar.setPadding(dp(24), dp(12), dp(24), b + dp(12))
@@ -903,12 +905,13 @@ class MainActivity : Activity() {
         return row
     }
  
-    /** Главная: шапка, статус модуля и список разделов настроек. */
+    /** Главная страница в стиле Nothing OS: статус, быстрый доступ и нижняя навигация. */
     private fun buildHome(moduleOk: Boolean): View {
         homeRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(56), dp(24), dp(24))
+            setPadding(dp(24), dp(24), dp(24), dp(12))
         }
+
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(
             View(this).apply {
@@ -917,62 +920,157 @@ class MainActivity : Activity() {
                     setColor(ACCENT)
                 }
             },
-            LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(12) }
+            LinearLayout.LayoutParams(dp(9), dp(9)).apply { rightMargin = dp(10) }
         )
-        header.addView(mono("Nothing OS++", 14f, TEXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        header.addView(mono("NOTHING OS++", 13f, TEXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         header.addView(
             TextView(this).apply {
-                text = "☰"
-                textSize = 22f
+                text = "•••"
+                textSize = 19f
                 gravity = Gravity.CENTER
                 setTextColor(TEXT)
+                background = rounded(CARD, 16, LINE, 1)
                 contentDescription = getString(R.string.menu_open)
-                background = rounded(Color.TRANSPARENT, 22, LINE_STRONG, 1)
                 setOnClickListener { setDrawer(true) }
             },
             LinearLayout.LayoutParams(dp(44), dp(44))
         )
         homeRoot.addView(header, params())
-        homeRoot.addView(
-            mono(
-                if (moduleOk) getString(R.string.module_active) else getString(R.string.module_enable),
-                11f,
-                if (moduleOk) MUTED else ACCENT
-            ),
-            params(6)
+
+        val status = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(if (moduleOk) 0xFF101A13.toInt() else 0xFF211010.toInt(), 14, if (moduleOk) 0xFF294A31.toInt() else 0xFF5A2424.toInt(), 1)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        status.addView(
+            View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (moduleOk) 0xFF30D158.toInt() else ACCENT)
+                }
+            }, LinearLayout.LayoutParams(dp(7), dp(7)).apply { rightMargin = dp(9) }
         )
+        status.addView(
+            mono(if (moduleOk) getString(R.string.module_active) else getString(R.string.module_enable), 10f, if (moduleOk) 0xFF8DDB9D.toInt() else 0xFFFF7777.toInt()),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+        )
+        status.addView(mono(if (moduleOk) "●" else "!", 11f, if (moduleOk) 0xFF30D158.toInt() else ACCENT))
+        homeRoot.addView(status, params(18))
+
         homeRoot.addView(
             TextView(this).apply {
                 text = getString(R.string.home_title)
-                textSize = 32f
+                textSize = 34f
                 typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
                 setTextColor(TEXT)
-            },
-            params(28)
+                letterSpacing = -0.02f
+            }, params(26)
         )
- 
-        homeRoot.addView(
-            homeRow(getString(R.string.lock_screen), getString(R.string.lock_screen_desc), true) {
+        homeRoot.addView(mono(getString(R.string.home_subtitle), 10f, MUTED), params(3))
+
+        // Основная карточка быстрого доступа к настройкам часов.
+        val clockCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(CARD, 24, LINE_STRONG, 1)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            isClickable = true
+            isFocusable = true
+            background = RippleDrawable(ColorStateList.valueOf(0x33808080), rounded(CARD, 24, LINE_STRONG, 1), null)
+            setOnClickListener {
                 activePage = pageView
                 showPage(true)
-            },
-            params(24, dp(76))
+            }
+        }
+        val clockHead = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        clockHead.addView(mono(getString(R.string.lock_screen), 11f, ACCENT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        clockHead.addView(mono("01 / 01", 9f, MUTED))
+        clockCard.addView(clockHead)
+        clockCard.addView(
+            TextView(this).apply {
+                text = getString(R.string.clock_card_title)
+                textSize = 23f
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                setTextColor(TEXT)
+            }, params(12)
         )
-        // Разделы, которые появятся позже: открывают список планируемых функций
-        plannedSections.forEach { (title, items) ->
+        clockCard.addView(mono(getString(R.string.lock_screen_desc), 10f, MUTED), params(4))
+        val openClock = TextView(this).apply {
+            text = getString(R.string.open_settings) + "   →"
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextColor(TEXT)
+            gravity = Gravity.CENTER
+            background = rounded(ACCENT, 14)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setOnClickListener {
+                activePage = pageView
+                showPage(true)
+            }
+        }
+        clockCard.addView(openClock, params(18))
+        homeRoot.addView(clockCard, params(20))
+
+        homeRoot.addView(mono(getString(R.string.sections_title), 10f, MUTED), params(26))
+        plannedSections.forEachIndexed { index, pair ->
+            val (title, items) = pair
             homeRoot.addView(
                 homeRow(getString(title), null, labelsKey(title) != null) { openPlanned(title, items) },
-                params(12, dp(76))
+                params(if (index == 0) 10 else 8, dp(68))
             )
         }
- 
-        return ScrollView(this).apply {
+
+        val scroll = ScrollView(this).apply {
             setBackgroundColor(BG)
             isVerticalScrollBarEnabled = false
+            clipToPadding = false
             addView(homeRoot)
         }
+
+        homeBottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(BG)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            addView(navItem("⌂", getString(R.string.nav_home), true) {}, LinearLayout.LayoutParams(0, dp(54), 1f))
+            addView(navItem("◷", getString(R.string.nav_clock), false) {
+                activePage = pageView
+                showPage(true)
+            }, LinearLayout.LayoutParams(0, dp(54), 1f))
+            addView(navItem("•••", getString(R.string.nav_tools), false) { setDrawer(true) }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        }
+
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(BG)
+            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(divider())
+            addView(homeBottomBar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
     }
- 
+
+    private fun navItem(symbol: String, label: String, selected: Boolean, onClick: () -> Unit): View {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = RippleDrawable(ColorStateList.valueOf(0x33808080), rounded(Color.TRANSPARENT, 14), null)
+            setOnClickListener { onClick() }
+            addView(TextView(this@MainActivity).apply {
+                text = symbol
+                textSize = 19f
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) ACCENT else MUTED)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = label.uppercase()
+                textSize = 9f
+                letterSpacing = 0.08f
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) TEXT else MUTED)
+                typeface = Typeface.MONOSPACE
+            })
+        }
+    }
+
     // ---------- Боковое меню ----------
  
     private fun setDrawer(open: Boolean) {
@@ -1018,59 +1116,59 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(56), dp(20), dp(24))
         }
-        box.addView(mono(getString(R.string.menu), 10f, MUTED))
- 
-        val itemH = dp(52)
- 
-        // Инструменты (раскрывающийся список)
-        val settingsBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
-        settingsBox.addView(
-            pill(getString(R.string.restart_systemui), filled = false, muted = true) {
+        val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(mono(getString(R.string.nav_tools).uppercase(), 12f, TEXT), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        heading.addView(TextView(this).apply {
+            text = "×"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(MUTED)
+            setOnClickListener { setDrawer(false) }
+        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        box.addView(heading)
+        box.addView(mono(getString(R.string.tools_subtitle), 9f, MUTED), params(4))
+        box.addView(divider(), params(18))
+
+        box.addView(mono(getString(R.string.tools_system), 9f, ACCENT), params(8))
+        box.addView(
+            menuItem(getString(R.string.restart_systemui), "↻") {
                 setDrawer(false)
                 restartSystemUi()
-            },
-            params(8, dp(48))
+            }, params(8, dp(52))
         )
-        settingsBox.addView(
-            pill(getString(R.string.export_settings), filled = false, muted = true) {
+        box.addView(divider(), params(16))
+
+        box.addView(mono(getString(R.string.tools_backup), 9f, ACCENT), params(8))
+        box.addView(
+            menuItem(getString(R.string.export_settings), "↑") {
                 setDrawer(false)
                 exportSettings()
-            },
-            params(8, dp(48))
-        )
-        settingsBox.addView(
-            pill(getString(R.string.import_settings), filled = false, muted = true) {
-                setDrawer(false)
-                importSettings()
-            },
-            params(8, dp(48))
-        )
-        settingsBox.addView(
-            pill(getString(R.string.reset), filled = false) {
-                setDrawer(false)
-                resetAll()
-            },
-            params(8, dp(48))
+            }, params(8, dp(52))
         )
         box.addView(
-            menuItem(getString(R.string.menu_tools)) {
-                settingsBox.visibility = if (settingsBox.visibility == View.GONE) View.VISIBLE else View.GONE
-            },
-            params(10, itemH)
+            menuItem(getString(R.string.import_settings), "↓") {
+                setDrawer(false)
+                importSettings()
+            }, params(6, dp(52))
         )
-        box.addView(settingsBox, params())
- 
+        box.addView(divider(), params(16))
+
+        box.addView(mono(getString(R.string.tools_maintenance), 9f, ACCENT), params(8))
+        box.addView(
+            menuItem(getString(R.string.reset), "↺", ACCENT) {
+                setDrawer(false)
+                resetAll()
+            }, params(8, dp(52))
+        )
+
         return ScrollView(this).apply {
             setBackgroundColor(CARD)
             isVerticalScrollBarEnabled = false
-            isClickable = true // не пропускать касания к содержимому под меню
+            isClickable = true
             addView(box)
         }
     }
- 
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("s_color", current())
