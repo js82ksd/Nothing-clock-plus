@@ -2,6 +2,7 @@ package com.example.clockcolor
  
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,6 +12,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputFilter
@@ -22,6 +24,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.inputmethod.InputMethodManager
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.*
+import org.json.JSONObject
  
 // Палитра в стиле Nothing: чёрный, монохром, красный акцент
 private val BG = 0xFF000000.toInt()
@@ -75,6 +78,7 @@ class MainActivity : Activity() {
     private var font = "default"
     private var style = "default"
     private var aod = false
+    private var timeColor = false
  
     private val presets = intArrayOf(
         Color.WHITE,
@@ -111,16 +115,16 @@ class MainActivity : Activity() {
     // Запланированные функции (пока не работают): раздел -> список пунктов
     private val lockPlanned = listOf(
         R.string.lock_p_date, R.string.lock_p_fonts, R.string.lock_p_aod,
-        R.string.lock_p_gradient, R.string.lock_p_shortcuts
+        R.string.lock_p_shortcuts
     )
     private val plannedSections = listOf(
         R.string.section_home to listOf(
             R.string.home_p_grid, R.string.home_p_icons, R.string.home_p_glow,
             R.string.home_p_glass, R.string.home_p_folders, R.string.home_p_widgets,
-            R.string.home_p_gestures, R.string.home_p_search, R.string.home_p_anim
+            R.string.home_p_gestures, R.string.home_p_anim
         ),
         R.string.section_drawer to listOf(
-            R.string.drawer_p_grid, R.string.drawer_p_bg, R.string.drawer_p_hide,
+            R.string.drawer_p_bg, R.string.drawer_p_hide,
             R.string.drawer_p_sort, R.string.drawer_p_search
         ),
         R.string.section_control to listOf(
@@ -128,7 +132,7 @@ class MainActivity : Activity() {
             R.string.ctrl_p_icons, R.string.ctrl_p_battery, R.string.ctrl_p_clock
         ),
         R.string.section_other to listOf(
-            R.string.other_p_widgets, R.string.other_p_dark, R.string.other_p_backup,
+            R.string.other_p_widgets, R.string.other_p_dark,
             R.string.other_p_presets
         ),
         R.string.section_settings to listOf(
@@ -149,6 +153,8 @@ class MainActivity : Activity() {
         "segments" -> getString(R.string.style_segments)
         "thin" -> getString(R.string.style_thin)
         "bold" -> getString(R.string.style_bold)
+        "analog" -> getString(R.string.style_analog)
+        "binary" -> getString(R.string.style_binary)
         else -> fallback
     }
  
@@ -286,6 +292,7 @@ class MainActivity : Activity() {
             font = p.getString("font", "default") ?: "default"
             style = p.getString("style", "default") ?: "default"
             aod = p.getBoolean("aod", false)
+            timeColor = p.getBoolean("timeColor", false)
         }
         var initialColor = saved
         // Восстановление несохранённых правок после смены языка (recreate)
@@ -303,6 +310,7 @@ class MainActivity : Activity() {
                 font = b.getString("s_font", font)
                 style = b.getString("s_style", style)
                 aod = b.getBoolean("s_aod")
+                timeColor = b.getBoolean("s_time")
             }
         }
  
@@ -440,6 +448,13 @@ class MainActivity : Activity() {
         )
         root.addView(
             toggle(getString(R.string.aod_toggle), aod) { aod = it },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12) }
+        )
+        root.addView(
+            toggle(getString(R.string.time_color_toggle), timeColor) {
+                timeColor = it
+                refresh()
+            },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12) }
         )
  
@@ -785,6 +800,36 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun addColumnsControl(key: String) {
+        val saved = prefs()?.getInt(key, 0) ?: 0
+        val values = listOf(0, 3, 4, 5, 6, 7)
+        plannedList.addView(mono(getString(R.string.drawer_columns_title), 10f, MUTED), params(24))
+        val row = LinearLayout(this)
+        val chips = values.map { v ->
+            chip(if (v == 0) getString(R.string.columns_default) else v.toString()).also { row.addView(it, chipParams()) }
+        }
+        fun restyle(current: Int) = chips.forEachIndexed { i, tv -> styleChip(tv, values[i] == current) }
+        chips.forEachIndexed { i, tv ->
+            tv.setOnClickListener {
+                restyle(values[i])
+                val p = prefs()
+                if (p == null) toast(getString(R.string.toast_enable_module))
+                else {
+                    p.edit().putInt(key, values[i]).apply()
+                    toast(getString(R.string.toast_restart_launcher))
+                }
+            }
+        }
+        restyle(saved)
+        plannedList.addView(
+            HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row)
+            },
+            params(8)
+        )
+    }
+
     private fun restartLauncher() {
         try {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "am force-stop com.nothing.launcher"))
@@ -804,6 +849,7 @@ class MainActivity : Activity() {
             addLabelsControls(key)
             addSearchToggle(if (titleRes == R.string.section_home) "hideHomeSearch" else "hideDrawerSearch")
             addIconSizeControl(if (titleRes == R.string.section_home) "homeIconScale" else "drawerIconScale")
+            if (titleRes == R.string.section_drawer) addColumnsControl("drawerColumns")
             plannedList.addView(
                 pill(getString(R.string.restart_launcher), filled = false, muted = true) { restartLauncher() },
                 params(16, dp(52))
@@ -989,6 +1035,20 @@ class MainActivity : Activity() {
             params(8, dp(48))
         )
         settingsBox.addView(
+            pill(getString(R.string.export_settings), filled = false, muted = true) {
+                setDrawer(false)
+                exportSettings()
+            },
+            params(8, dp(48))
+        )
+        settingsBox.addView(
+            pill(getString(R.string.import_settings), filled = false, muted = true) {
+                setDrawer(false)
+                importSettings()
+            },
+            params(8, dp(48))
+        )
+        settingsBox.addView(
             pill(getString(R.string.reset), filled = false) {
                 setDrawer(false)
                 resetAll()
@@ -1025,6 +1085,7 @@ class MainActivity : Activity() {
         outState.putString("s_font", font)
         outState.putString("s_style", style)
         outState.putBoolean("s_aod", aod)
+        outState.putBoolean("s_time", timeColor)
         outState.putBoolean("s_page", onPage && activePage === pageView)
     }
  
@@ -1057,7 +1118,9 @@ class MainActivity : Activity() {
  
     private fun look(): Look {
         val d = resources.displayMetrics.density
-        return Look(current(), color2, gradient, gradDir, outline, outlineW * d, glow, glowR * d, opacity)
+        val c1 = if (timeColor) TimeColors.at(0) else current()
+        val c2 = if (timeColor && gradient) TimeColors.at(240) else color2
+        return Look(c1, c2, gradient, gradDir, outline, outlineW * d, glow, glowR * d, opacity)
     }
  
     private fun refresh() {
@@ -1085,6 +1148,7 @@ class MainActivity : Activity() {
             .putString("font", font)
             .putString("style", style)
             .putBoolean("aod", aod)
+            .putBoolean("timeColor", timeColor)
             .apply()
         toast(getString(if (enabled) R.string.toast_saved else R.string.toast_reset))
     }
@@ -1102,11 +1166,107 @@ class MainActivity : Activity() {
         font = "default"
         style = "default"
         aod = false
+        timeColor = false
         setColor(Color.WHITE)
         save(false)
         recreate()
     }
  
+    // ---------- Резервная копия настроек ----------
+
+    private val reqExport = 7101
+    private val reqImport = 7102
+
+    private fun exportSettings() {
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, "nothing-os-plus-settings.json")
+        }
+        startActivityForResult(i, reqExport)
+    }
+
+    private fun importSettings() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(i, reqImport)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        when (requestCode) {
+            reqExport -> writeBackup(uri)
+            reqImport -> readBackup(uri)
+        }
+    }
+
+    private fun writeBackup(uri: Uri) {
+        val p = prefs()
+        if (p == null) {
+            toast(getString(R.string.toast_enable_module))
+            return
+        }
+        try {
+            val data = JSONObject()
+            for ((k, v) in p.all) {
+                when (v) {
+                    is Boolean -> data.put(k, v)
+                    is Int -> data.put(k, v)
+                    is Long -> data.put(k, v)
+                    is String -> data.put(k, v)
+                    is Float -> data.put(k, v.toDouble())
+                }
+            }
+            val root = JSONObject()
+            root.put("app", "nothing-os-plus")
+            root.put("version", 1)
+            root.put("settings", data)
+            contentResolver.openOutputStream(uri)?.use { it.write(root.toString(2).toByteArray(Charsets.UTF_8)) }
+            toast(getString(R.string.toast_backup_saved))
+        } catch (e: Exception) {
+            toast(getString(R.string.toast_backup_error, e.message ?: ""))
+        }
+    }
+
+    private fun readBackup(uri: Uri) {
+        val p = prefs()
+        if (p == null) {
+            toast(getString(R.string.toast_enable_module))
+            return
+        }
+        try {
+            val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: return
+            val root = JSONObject(text)
+            if (root.optString("app") != "nothing-os-plus") throw IllegalArgumentException(getString(R.string.err_not_backup))
+            val data = root.getJSONObject("settings")
+            val ed = p.edit().clear()
+            val keys = data.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                when (val v = data.get(k)) {
+                    is Boolean -> ed.putBoolean(k, v)
+                    is Int -> ed.putInt(k, v)
+                    is Long -> if (v >= Int.MIN_VALUE && v <= Int.MAX_VALUE) ed.putInt(k, v.toInt()) else ed.putLong(k, v)
+                    is Double -> ed.putFloat(k, v.toFloat())
+                    is String -> ed.putString(k, v)
+                }
+            }
+            ed.apply()
+            toast(getString(R.string.toast_backup_restored))
+            // Перезапускаем экран с нуля, чтобы он прочитал восстановленные настройки
+            val again = Intent(this, MainActivity::class.java)
+            finish()
+            startActivity(again)
+        } catch (e: Exception) {
+            toast(getString(R.string.toast_backup_error, e.message ?: ""))
+        }
+    }
+
     private fun restartSystemUi() {
         try {
             Runtime.getRuntime().exec(arrayOf("su", "-c", "killall com.android.systemui"))
