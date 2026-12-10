@@ -16,8 +16,7 @@
     <string name="outline_width">Width</string>
     <string name="glow">Glow</string>
     <string name="glow_radius">Radius</string>
-    <string name="background_plate">Background plate</string>
-    <string name="opacity">Opacity</string>
+<string name="opacity">Opacity</string>
     <string name="font_title">Font (stock clock only)</string>
     <string name="style_default">Default</string>
     <string name="style_dots">Dots</string>
